@@ -19,7 +19,7 @@
 <script src="static-db.js"></script>
 <script src="medij-defi.js" defer></script>
 <script src="medij-tuto.js" defer></script>
-<script>window.__BUILD="20261118195500";(function(){var busy=false;function chk(){if(busy||!navigator.onLine)return;busy=true;fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j&&j.v&&j.v!==window.__BUILD){var k="rev-upd-"+j.v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}var p=[];if(window.caches)p.push(caches.keys().then(function(ks){return Promise.all(ks.map(function(x){return caches.delete(x)}))}));if(navigator.serviceWorker)p.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.update()}))}));Promise.all(p).catch(function(){}).then(function(){location.reload()})}}).catch(function(){}).then(function(){busy=false})}addEventListener("load",chk);document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
+<script>window.__BUILD="20261203220000";(function(){var busy=false;function chk(){if(busy||!navigator.onLine)return;busy=true;fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j&&j.v&&j.v!==window.__BUILD){var k="rev-upd-"+j.v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}var p=[];if(window.caches)p.push(caches.keys().then(function(ks){return Promise.all(ks.map(function(x){return caches.delete(x)}))}));if(navigator.serviceWorker)p.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.update()}))}));Promise.all(p).catch(function(){}).then(function(){location.reload()})}}).catch(function(){}).then(function(){busy=false})}addEventListener("load",chk);document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
 <title>MédiJ</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1448,16 +1448,16 @@ function themePref(){try{return localStorage.getItem("medij-theme")||"light"}cat
 function curTheme(){const p=themePref();return p==="auto"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):p}
 
 /* ---------- Importation : PDF, PowerPoint, Word, photos, texte (+ OCR par Claude) ---------- */
-const PDFJS="https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/legacy/build/pdf.min.mjs",PDFW="https://cdn.jsdelivr.net/npm/pdfjs-dist@6.2.108/legacy/build/pdf.worker.min.mjs",JSZIP="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";
+const LIBU=f=>new URL("lib/"+f,location.href).href,PDFJS=LIBU("pdf.min.mjs"),PDFW=LIBU("pdf.worker.min.mjs"),JSZIP=LIBU("jszip.min.js");
 let PDFL=null;
 const withTO=(pr,ms,msg)=>new Promise((ok,ko)=>{const t=setTimeout(()=>ko({message:msg}),ms);Promise.resolve(pr).then(v=>{clearTimeout(t);ok(v)},e=>{clearTimeout(t);ko(e)})});
 let PDFMODE="";
 async function pdfLib(){if(PDFL)return PDFL;try{const L=await withTO(import(PDFJS),60000,"Le lecteur PDF met trop de temps à se charger : vérifie ta connexion internet puis réessaie.");
-    try{const w=new Worker(URL.createObjectURL(new Blob([`import "${PDFW}";`],{type:"text/javascript"})),{type:"module"});L.GlobalWorkerOptions.workerPort=w;PDFMODE="worker"}catch(e){globalThis.pdfjsWorker=await withTO(import(PDFW),60000,"Le lecteur PDF met trop de temps à se charger.");L.GlobalWorkerOptions.workerSrc=PDFW;PDFMODE="main"}
-    PDFL=L;return L}catch(e){throw {message:e?.message||"Lecteur PDF indisponible sur cet appareil ou ce navigateur."}}}
+    /* le lecteur PDF est servi par MédiJ lui-même (même adresse) : il tourne en arrière-plan sans dépendre d'un autre site */
+    L.GlobalWorkerOptions.workerSrc=PDFW;PDFMODE="worker";PDFL=L;return L}catch(e){throw {message:e?.message||"Lecteur PDF indisponible sur cet appareil ou ce navigateur."}}}
 /* ouvre un PDF ; si le lecteur en arrière-plan ne répond pas, repasse en lecture directe */
 async function openPdf(data){const L=await pdfLib();
-  try{return await withTO(L.getDocument({data:data.slice(0)}).promise,PDFMODE==="worker"?25000:90000,"Ouverture du PDF trop longue")}
+  try{return await withTO(L.getDocument({data:data.slice(0)}).promise,PDFMODE==="worker"?15000:90000,"Ouverture du PDF trop longue")}
   catch(e){if(PDFMODE!=="worker")throw {message:"Impossible d'ouvrir ce PDF (fichier trop lourd ou abîmé). Essaie un PDF plus léger ou des captures d'écran."};
     try{L.GlobalWorkerOptions.workerPort?.terminate?.()}catch(_){}L.GlobalWorkerOptions.workerPort=null;
     globalThis.pdfjsWorker=await withTO(import(PDFW),60000,"Le lecteur PDF met trop de temps à se charger.");L.GlobalWorkerOptions.workerSrc=PDFW;PDFMODE="main";
