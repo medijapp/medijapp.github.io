@@ -19,7 +19,7 @@
 <script src="static-db.js"></script>
 <script src="medij-defi.js" defer></script>
 <script src="medij-tuto.js" defer></script>
-<script>window.__BUILD="20261203220000";(function(){var busy=false;function chk(){if(busy||!navigator.onLine)return;busy=true;fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j&&j.v&&j.v!==window.__BUILD){var k="rev-upd-"+j.v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}var p=[];if(window.caches)p.push(caches.keys().then(function(ks){return Promise.all(ks.map(function(x){return caches.delete(x)}))}));if(navigator.serviceWorker)p.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.update()}))}));Promise.all(p).catch(function(){}).then(function(){location.reload()})}}).catch(function(){}).then(function(){busy=false})}addEventListener("load",chk);document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
+<script>window.__BUILD="20261203222000";(function(){var busy=false;function chk(){if(busy||!navigator.onLine)return;busy=true;fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j&&j.v&&j.v!==window.__BUILD){var k="rev-upd-"+j.v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}var p=[];if(window.caches)p.push(caches.keys().then(function(ks){return Promise.all(ks.map(function(x){return caches.delete(x)}))}));if(navigator.serviceWorker)p.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.update()}))}));Promise.all(p).catch(function(){}).then(function(){location.reload()})}}).catch(function(){}).then(function(){busy=false})}addEventListener("load",chk);document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
 <title>MédiJ</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1483,12 +1483,21 @@ async function readFiles(files,purpose){
       else if(f.kind==="ppt"){f.status="Ancien format .ppt : enregistre-le en .pptx ou en PDF, puis réimporte-le."}
       else f.status="Format non pris en charge";
       if(f.pages.length)f.text=f.pages.map(p=>(f.kind==="pptx"?"[Diapo ":"[Page ")+p.n+"]\n"+(p.text||"").trim()).join("\n\n");
-    }catch(e){f.status="Erreur : "+aiErr(e)}
+    }catch(e){f.status="Erreur : "+aiErr(e);f.err=String(e?.message||e?.code||e||"")}
+    if(f.kind==="pdf"&&words(f.text||"")<20)await aiReadPdf(f);
     impRefresh();
   }
   imp.text=imp.files.filter(f=>f.text).map(f=>(imp.files.length>1?"=== "+f.name+" ===\n":"")+f.text).join("\n\n");
   imp.busy=false;impRefresh();
 }
+/* secours : le PDF entier est envoyé à l'IA, qui le lit (utile si le lecteur du téléphone échoue ou si le PDF est scanné) */
+async function aiReadPdf(f){if(!aiOK()||!f.file){if(!words(f.text||""))f.status=(f.status||"").startsWith("Erreur")?f.status:"Aucun texte trouvé dans ce PDF";return}
+  if(f.size>15e6){f.status="PDF trop lourd pour être lu par l'IA (plus de 15 Mo) : copie-colle son texte, ou envoie des captures d'écran.";return}
+  const before=f.status;impLog(f,"Lecture du PDF par l'IA… (jusqu'à 1 minute)");
+  try{const file=f.file.type==="application/pdf"?f.file:new Blob([await f.file.arrayBuffer()],{type:"application/pdf"});
+    const {text}=await ask(`Voici un PDF de cours (${f.name}). Transcris FIDÈLEMENT tout son texte, dans l'ordre, page par page, en gardant les titres, listes, numérotations et tableaux (tableau au format | a | b |). Commence chaque page par une ligne « [Page N] ». Décris entre crochets, en une phrase, chaque schéma et recopie ses légendes. N'invente rien, ne résume pas.`,{images:[file]});
+    if(words(text||"")<20)throw {message:"l'IA n'a trouvé aucun texte"};f.text=String(text).trim();f.pages=[];f.status="Lu par l'IA · "+words(f.text)+" mots"}
+  catch(e){f.status=(before&&before.startsWith("Erreur")?before+" · ":"")+"Lecture par l'IA impossible : "+aiErr(e)}}
 async function readPdf(f){
   impLog(f,"Ouverture du PDF…");
   const pdf=await openPdf(new Uint8Array(await f.file.arrayBuffer()));
@@ -1547,12 +1556,13 @@ async function ocrPages(f){
 function impInner(){
   const imp=X.imp;if(!imp||!imp.files.length)return "";
   const figPages=imp.files.flatMap(f=>f.pages.filter(p=>p.thumb).map(p=>({f,p})));
-  return `<div class="stack" style="gap:8px">${imp.files.map(f=>`<div class="mini"><span><strong>${esc(f.name)}</strong> <span class="muted">· ${esc(f.status)}</span></span><span class="pill">${esc(f.kind.toUpperCase())}</span></div>`).join("")}</div>
+  return `<div class="stack" style="gap:8px">${imp.files.map(f=>`<div class="mini" style="flex-wrap:wrap"><span style="white-space:normal;overflow:visible"><strong>${esc(f.name)}</strong></span><span class="pill">${esc(f.kind.toUpperCase())}</span><span class="help" style="flex-basis:100%;margin:2px 0 0;white-space:normal;${/^Erreur|impossible|Aucun texte|trop lourd/.test(f.status)?"color:var(--late)":""}">${esc(f.status)}</span></div>`).join("")}</div>
   ${imp.busy?`<p class="help">Lecture en cours… tu peux attendre ici.</p>`:`
   ${figPages.length&&imp.purpose==="cours"?`<details class="item"><summary>Choisir les schémas originaux à garder (${figPages.filter(x=>x.p.fig).length} choisi${figPages.filter(x=>x.p.fig).length>1?"s":""})</summary><div><p class="help">Touche les pages ou diapos qui contiennent un schéma, une figure ou un tableau important : elles seront intégrées telles quelles dans la fiche, au bon endroit.</p><div class="thumbs">${figPages.map(({f,p},i)=>`<button class="thumb ${p.fig?"on":""}" data-act="impfig" data-i="${i}"><img src="${p.thumb}" alt="Page ${p.n}"><span>${f.kind==="pptx"?"Diapo":"Page"} ${p.n}${p.fig?" ✓":""}</span></button>`).join("")}</div></div></details>`:""}
   <label class="f">Texte extrait (tu peux le corriger)<textarea id="imp-text" rows="9">${esc(imp.text)}</textarea></label>
   <p class="help">${words(imp.text)} mots extraits.</p>
-  ${imp.purpose==="cours"&&imp.text?`<div class="stack" style="gap:8px">
+  ${imp.purpose==="cours"&&!words(imp.text)?`<div class="callout">Le texte de ce fichier n'a pas pu être lu. Solution : ouvre ton PDF, <strong>Tout sélectionner → Copier</strong>, puis colle le texte dans la case ci-dessus, et touche un des boutons ci-dessous.</div>`:""}
+  ${imp.purpose==="cours"?`<div class="stack" style="gap:8px">
       <button class="btn" data-act="cgen" ${aiOK()?"":"disabled"}>Créer la fiche, les flashcards et les QCM depuis ce support</button>${GEN_MAX>100||window.__MEDIJ_CLOUD?.isAdmin?.()?"":`<span class="help">${genLeft()} cours sur ${GEN_MAX} encore possibles aujourd'hui.</span>`}
       <button class="btn ${aiOK()?"ghost":""}" data-act="genlocalall">⚡ Tout créer sans IA (instantané, illimité)</button>
       <button class="btn ghost" data-act="csrc">Enregistrer seulement comme cours source</button>
@@ -3706,7 +3716,7 @@ document.addEventListener("click",async e=>{
     case "matren":{const old=S.mat;matSheet("Renommer « "+old+" » en…","",async m=>{if(m===old)return;S.decks.filter(x=>x.matiere===old).forEach(x=>{x.matiere=m;markDirty(x.id)});if(X.planning?.matieres)X.planning.matieres=X.planning.matieres.filter(x=>!(x.per===curPer()&&x.n===old));await addMat(m);sortDecks();S.mat=m;render();toast("Matière renommée")});break}
     case "matdel":{const old=S.mat;if(X.planning?.matieres){X.planning.matieres=X.planning.matieres.filter(x=>!(x.per===curPer()&&x.n===old));await savePlanning()}S.view="matieres";render();toast("Matière supprimée");break}
     case "genlocal2":if(d)genLocalAll(d,b.dataset.w);break;
-    case "genlocalall":{readClasseForm();const dk=ensureDeck(X.form);const t=(X.imp?.text||"").trim();if(!dk||words(t)<30){toast("Choisis un chapitre et importe un cours");break}
+    case "genlocalall":{readClasseForm();if(X.imp&&words(X.imp.text||"")<30){toast("Il n'y a pas encore de texte : colle le texte du cours dans la case");break}const dk=ensureDeck(X.form);const t=(X.imp?.text||"").trim();if(!dk||words(t)<30){toast("Choisis un chapitre et importe un cours");break}
       const prev=S.src.get(dk.id)||{};const body={...prev,text:prev.text&&!prev.text.includes(t.slice(0,200))?prev.text+"\n\n"+t:t,origin:"importé dans le site",updatedAt:today()};S.src.set(dk.id,body);S.idx=null;if(db){try{await db.doc("sources/"+dk.id).set(body)}catch(e){}}else saveSource(dk.id,body.text);
       await genLocalAll(dk,"all");X.form=null;X.imp=null;openDeck(dk.id,"fiche");window.scrollTo(0,0);break}
     case "impgen":if(d)doImportants(d);break;
@@ -3758,12 +3768,12 @@ document.addEventListener("click",async e=>{
     case "cfmat":X.cf.mat=b.dataset.m;render();break;
     case "cfst":X.cf.st=b.dataset.s;render();break;
     case "impfig":{readClasseForm();const all=X.imp.files.flatMap(f=>f.pages.filter(p=>p.thumb));const p=all[+b.dataset.i];if(p){p.fig=!p.fig;const el=document.getElementById("imp-box");if(el){el.innerHTML=impInner();const det=el.querySelector("details");if(det)det.open=true}}break}
-    case "cgen":{readClasseForm();const f=X.form;const dk=ensureDeck(f);if(!dk){toast("Choisis un chapitre ou donne un titre au nouveau cours");break}
+    case "cgen":{readClasseForm();if(X.imp&&words(X.imp.text||"")<30){toast("Il n'y a pas encore de texte : colle le texte du cours dans la case");break}const f=X.form;const dk=ensureDeck(f);if(!dk){toast("Choisis un chapitre ou donne un titre au nouveau cours");break}
       const text=(X.imp?.text||"").trim();if(words(text)<30){toast("Texte trop court pour créer une fiche");break}
       const go=()=>genChapter(dk,text,impFigList()).then(()=>{X.form=null;X.imp=null;openDeck(dk.id,"fiche");window.scrollTo(0,0)});
       if((dk.fiche||"").trim())confirmSheet2(`« ${dk.name} » a déjà une fiche. La remplacer par une nouvelle fiche faite depuis ce support ? (L'ancienne est gardée en copie ; les flashcards et QCM existants et leur progression sont conservés, les nouveaux s'ajoutent sans doublon.)`,"Oui, générer",go);else go();
       break}
-    case "csrc":{readClasseForm();const dk=ensureDeck(X.form);if(!dk){toast("Choisis un chapitre");break}const prev=S.src.get(dk.id)?.text||"";const t=(X.imp?.text||"").trim();if(prev.includes(t.slice(0,300))){toast("Ce texte est déjà dans le cours source");break}
+    case "csrc":{readClasseForm();if(X.imp&&words(X.imp.text||"")<30){toast("Il n'y a pas encore de texte : colle le texte du cours dans la case");break}const dk=ensureDeck(X.form);if(!dk){toast("Choisis un chapitre");break}const prev=S.src.get(dk.id)?.text||"";const t=(X.imp?.text||"").trim();if(prev.includes(t.slice(0,300))){toast("Ce texte est déjà dans le cours source");break}
       await saveSource(dk.id,prev?prev+"\n\n"+t:t);toast("Cours source enregistré");render();break}
     case "cprof":{readClasseForm();const dk=ensureDeck(X.form);if(!dk){toast("Choisis un chapitre");break}const m=mergeNotes(dk.profNotes,X.imp?.text||"");dk.profNotes=m.text;markDirty(dk.id);toast(`${m.added} ligne(s) ajoutée(s) · ${m.skipped} doublon(s) ignoré(s)`);break}
     case "jobstop":X.job?.ctl.abort();break;
