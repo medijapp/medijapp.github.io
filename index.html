@@ -19,7 +19,7 @@
 <script src="static-db.js"></script>
 <script src="medij-defi.js" defer></script>
 <script src="medij-tuto.js" defer></script>
-<script>window.__BUILD="20261203222000";(function(){var busy=false;function chk(){if(busy||!navigator.onLine)return;busy=true;fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j&&j.v&&j.v!==window.__BUILD){var k="rev-upd-"+j.v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}var p=[];if(window.caches)p.push(caches.keys().then(function(ks){return Promise.all(ks.map(function(x){return caches.delete(x)}))}));if(navigator.serviceWorker)p.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.update()}))}));Promise.all(p).catch(function(){}).then(function(){location.reload()})}}).catch(function(){}).then(function(){busy=false})}addEventListener("load",chk);document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
+<script>window.__BUILD="20261208190500";(function(){var busy=false;function chk(){if(busy||!navigator.onLine)return;busy=true;fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j&&j.v&&j.v!==window.__BUILD){var k="rev-upd-"+j.v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}var p=[];if(window.caches)p.push(caches.keys().then(function(ks){return Promise.all(ks.map(function(x){return caches.delete(x)}))}));if(navigator.serviceWorker)p.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.update()}))}));Promise.all(p).catch(function(){}).then(function(){location.reload()})}}).catch(function(){}).then(function(){busy=false})}addEventListener("load",chk);document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
 <title>MédiJ</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -666,6 +666,23 @@ async function flush(){
     if(e?.code!=="quota_exceeded"&&e?.code!=="invalid_argument") S.saveTimer=setTimeout(flush,4000);
   }finally{S.saving=false}
 }
+/* Suppression d'un chapitre : on enlève aussi son cours source, ses cours suivis et ses blocs du planning */
+function deleteDeck(id){
+  S.decks=S.decks.filter(x=>x.id!==id);S.idx=null;
+  if(S.recent.includes(id)){S.recent=S.recent.filter(x=>x!==id);try{localStorage.setItem(LS_RECENT,JSON.stringify(S.recent))}catch(e){}}
+  if(S.src.has(id))saveSource(id,"");
+  try{
+    const cl=(X.classes||[]).filter(c=>c.deckId===id);
+    if(cl.length){X.classes=X.classes.filter(c=>c.deckId!==id);cl.forEach(c=>delDoc("classes/"+c.id))}
+    const t=today();Object.values(X.plans||{}).forEach(p=>{if(!p||!Array.isArray(p.blocks)||(p.date||"")<t)return;const n=p.blocks.length;p.blocks=p.blocks.filter(b=>b.deckId!==id&&!String(b.key||"").endsWith(":"+id));if(p.blocks.length!==n)savePlan(p.date)});
+    if(X.form&&X.form.deckId===id){X.form=null;X.imp=null}
+  }catch(e){}
+  if(S.deckId===id)S.deckId=null;
+  markDirty(id);
+  try{window.__MEDIJ_CLOUD?.pushNow?.()}catch(e){}
+}
+/* le compte a fusionné les chapitres d'un autre appareil : on recharge la liste */
+window.addEventListener("medij-remote-merge",async()=>{if(!db)return;try{const snap=await db.collection("decks").limit(1000).get();const keep=new Set(S.dirty);const fresh=snap.docs.filter(x=>x.exists).map(x=>({...clone(x.data()),id:x.id}));S.decks=[...S.decks.filter(d=>keep.has(d.id)),...fresh.filter(d=>!keep.has(d.id))];sortDecks();const busy=S.view==="new"||S.view==="classe"||(S.view==="deck"&&(S.tab==="edit"||S.session));if(!busy)render()}catch(e){}});
 function setSync(m){S.syncMsg=m;const el=$(".sync");if(el)el.textContent=m}
 function toast(m){const t=document.createElement("div");t.className="toast";t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2200)}
 
@@ -950,13 +967,13 @@ function viewMatiere(){
   return topbar(S.mat,true)+`<div class="hero"><div class="label">Matière</div><h1>${esc(S.mat)}</h1>
     <div class="progress" style="margin-top:8px"><i style="width:${Math.round(done/Math.max(1,all.length)*100)}%"></i></div>
     <div class="help">${done} révisé${done>1?"s":""} · ${all.length-done} à réviser · ${all.length} au total</div></div>
-  <div class="row" style="margin-bottom:12px"><button class="btn" data-act="cnew" data-imp="1" data-m="${esc(S.mat)}">📥 Importer un chapitre</button>${S.mat!=="Sans matière"?`<button class="btn ghost small" data-act="matren">Renommer</button>`:""}${!all.length?`<button class="btn ghost small" data-act="matdel" style="color:var(--late)">Supprimer</button>`:""}</div>
+  <div class="row" style="margin-bottom:12px"><button class="btn" data-act="cnew" data-imp="1" data-m="${esc(S.mat)}">📥 Importer un chapitre</button>${S.mat!=="Sans matière"?`<button class="btn ghost small" data-act="matren">Renommer</button>`:""}${!all.length?`<button class="btn ghost small" data-act="matdel" style="color:var(--late)">Supprimer</button>`:`<button class="btn ghost small" data-act="mdelmode" style="color:var(--late)">${S.mdel?"Terminé":"🗑 Supprimer des chapitres"}</button>`}</div>
   ${!all.length?`<div class="empty"><h3>Matière vide</h3><p>Touche <strong>📥 Importer un chapitre</strong> et choisis ton cours (PDF, PowerPoint, Word ou photos).</p></div>`:""}
   ${TTS&&(groupsByMat()[S.mat]||[]).some(d=>(d.fiche||"").trim())?`<button class="mini" data-act="auqueue" data-m="quiz" data-mat="${esc(S.mat)}" style="margin-bottom:8px"><span><strong>🎧 Écouter cette matière</strong> <span class="muted">· questions à l'oral, cours après cours</span></span><span class="pill">▶</span></button>`:""}
   ${filCas()?`<button class="mini" data-act="casview" data-m="${esc(S.mat)}" style="margin-bottom:8px"><span><strong>🧑‍⚕️ Cas cliniques</strong> <span class="muted">· cette matière</span></span><span class="pill">→</span></button>`:""}
   ${filMed()?`<button class="mini" data-act="synopen" data-m="${esc(S.mat)}" style="margin-bottom:12px"><span><strong>Syndromes et triades</strong> <span class="muted">· ${syndromes(S.mat).length} relevés dans les cours</span></span><span class="pill">→</span></button>`:""}
   <div class="chips" style="margin-bottom:14px">${[["all","Tous"],["todo","À réviser"],["done","Révisés"]].map(([k,l])=>`<button class="chip" data-act="mfilter" data-f="${k}" aria-pressed="${S.mf===k}">${l}</button>`).join("")}</div>
-  <div class="section">${list.length?inner:`<div class="empty">Aucun chapitre dans ce filtre.</div>`}</div>`;
+  <div class="section">${S.mdel&&list.length?`<p class="help">Touche 🗑 à côté du chapitre à supprimer.</p><div class="stack" style="gap:8px">${list.map(d=>`<div class="mini"><span><strong>${esc(d.name)}</strong>${d.partie?` <span class="muted">· ${esc(d.partie)}</span>`:""}</span><button class="btn ghost small" data-act="askdelid" data-id="${d.id}" style="color:var(--late)" aria-label="Supprimer ${esc(d.name)}">🗑</button></div>`).join("")}</div>`:list.length?inner:`<div class="empty">Aucun chapitre dans ce filtre.</div>`}</div>`;
 }
 const TYPES=[["","Tout"],["chapitre","Chapitres"],["fiche","Fiches"],["carte","Flashcards"],["qcm","QCM"],["source","Cours source"],["schéma","Schémas"]];
 function viewSearch(){
@@ -1009,7 +1026,7 @@ function viewDeck(){
   else if(S.tab==="recite")body=tabRecite(d);
   else if(S.tab==="memo")body=viewMemo(d);
   else body=tabEdit(d);
-  return topbar(d.name,true)+`<div class="hero"><div class="label">${d.example?esc(d.matiere||""):`<button class="linkbtn" data-act="chmat" style="padding:0;font:inherit;letter-spacing:inherit;text-transform:inherit">📁 ${esc(d.matiere||"Sans matière")} · changer</button>`}${d.partie?" · "+esc(d.partie):""}${d.example?" · exemple":""}</div><h1>${esc(d.name)}</h1>${(d.fiche||"").trim()?`<button class="btn soft au-btn" data-act="auopen" data-id="${d.id}">🎧 Écouter le cours</button>`:""}</div>
+  return topbar(d.name,true)+`<div class="hero"><div class="label">${d.example?esc(d.matiere||""):`<button class="linkbtn" data-act="chmat" style="padding:0;font:inherit;letter-spacing:inherit;text-transform:inherit">📁 ${esc(d.matiere||"Sans matière")} · changer</button>`}${d.partie?" · "+esc(d.partie):""}${d.example?" · exemple":""}</div><h1>${esc(d.name)}</h1>${(d.fiche||"").trim()?`<button class="btn soft au-btn" data-act="auopen" data-id="${d.id}">🎧 Écouter le cours</button>`:""}<button class="btn ghost small" data-act="askdel" style="color:var(--late);align-self:flex-start;margin-top:6px">🗑 Supprimer ce chapitre</button></div>
   ${deckNav2()}${body}`;
 }
 function tabFiche(d){
@@ -1214,7 +1231,7 @@ document.addEventListener("click",e=>{
     case "open":openDeck(b.dataset.id,"fiche",null);break;
     case "goto":X.trOnlyTab=false;openDeck(b.dataset.id,b.dataset.tab||"fiche",b.dataset.anchor||null);break;
     case "jump":S.focus=b.dataset.anchor;go();break;
-    case "mat":S.mat=b.dataset.m;S.mf="all";S.view="matiere";go();window.scrollTo(0,0);break;
+    case "mat":S.mat=b.dataset.m;S.mf="all";S.mdel=false;S.view="matiere";go();window.scrollTo(0,0);break;
     case "mfilter":S.mf=b.dataset.f;go();break;
     case "stype":S.sf.type=b.dataset.t;document.querySelectorAll('[data-act="stype"]').forEach(x=>x.setAttribute("aria-pressed",x.dataset.t===S.sf.type));renderResults();break;
     case "tab":if(S.tab==="edit")readEdit();S.tab=b.dataset.t;S.session=null;go();break;
@@ -1243,7 +1260,9 @@ document.addEventListener("click",e=>{
       const ns=e2._src;delete e2._src;if(ns!=null&&ns!==(S.src.get(e2.id)?.text||""))saveSource(e2.id,ns);
       const idx=S.decks.findIndex(x=>x.id===e2.id);if(e2.learnedOn!==S.decks[idx].learnedOn)e2.jDone=[];S.decks[idx]=e2;delete e2.example;sortDecks();markDirty(e2.id);S.editing=null;S.tab="fiche";toast("Chapitre enregistré");go();window.scrollTo(0,0);break}
     case "cancel":S.editing=null;S.tab="fiche";go();break;
-    case "askdel":confirmSheet(`Supprimer « ${d.name} » ?`,"Supprimer",()=>{S.decks=S.decks.filter(x=>x.id!==d.id);markDirty(d.id);S.view="matieres";S.editing=null;render();toast("Chapitre supprimé")});break;
+    case "askdel":{if(!d)break;const mat=d.matiere||"Sans matière";confirmSheet(`Supprimer « ${d.name} » ?`,"Supprimer",()=>{deleteDeck(d.id);S.editing=null;S.session=null;S.mat=mat;S.view=(groupsByMat()[mat]||[]).length?"matiere":"matieres";render();window.scrollTo(0,0);toast("Chapitre supprimé")});break}
+    case "askdelid":{const dd=getDeck(b.dataset.id);if(!dd)break;confirmSheet(`Supprimer « ${dd.name} » ?`,"Supprimer",()=>{deleteDeck(dd.id);if(!(groupsByMat()[S.mat]||[]).length){S.mdel=false}render();toast("Chapitre supprimé")});break}
+    case "mdelmode":S.mdel=!S.mdel;go();break;
     case "tmode":if(!T.running){T.mode=b.dataset.m;T.left=DUR[T.mode];go()}break;
     case "tgo":if(T.running){T.running=false;clearInterval(T.iv)}else{T.running=true;T.end=Date.now()+T.left*1000;T.iv=setInterval(tickTimer,500)}go();break;
     case "treset":T.running=false;clearInterval(T.iv);T.left=DUR[T.mode];go();break;

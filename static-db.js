@@ -5,6 +5,8 @@
   let ov;try{ov=JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){}
   ov=ov||{decks:{},deleted:[],sources:{},meta:{}};
   const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(ov))}catch(e){}};
+  /* relit le stockage après une fusion faite par la synchronisation du compte */
+  window.__reloadStaticDB=()=>{try{const n=JSON.parse(localStorage.getItem(KEY)||"null");if(n){n.decks=n.decks||{};n.deleted=n.deleted||[];n.sources=n.sources||{};ov=n}}catch(e){}};
   /* planning fourni avec le site : chaque personne choisit ce qu'elle garde (cours de la promo, prières, Coran…) ; rien n'écrase ce qu'elle a saisi ni ne revient après suppression */
   const FRESH=!localStorage.getItem(KEY);window.__FRESH=FRESH;
   const SEEDCAT=(k,x)=>k!=="habits"?"edt":/^hab-(fajr|dhuhr|asr|maghrib|icha)/.test(x.id)?"prieres":/^hab-coran/.test(x.id)?"coran":x.id==="hab-batch"?"batch":"perso";

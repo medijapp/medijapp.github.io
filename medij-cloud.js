@@ -37,11 +37,51 @@
   Storage.prototype.setItem = function (k, v) { rawSet.call(this, k, v); if (this === ls) touched(k); };
   Storage.prototype.removeItem = function (k) { rawDel.call(this, k); if (this === ls) touched(k); };
 
+  /* Avant d'envoyer : si un autre appareil a écrit entre-temps, on garde ses chapitres
+     nouveaux et on applique les suppressions des deux côtés, au lieu d'écraser à l'aveugle. */
+  /* Les chapitres sont dans « medij-progress-v1 » : { decks:{id:…}, deleted:[ids], sources:{id:…}, … } */
+  var PK = "medij-progress-v1";
+  function obj(v) { try { var o = JSON.parse(v || "null"); return o && typeof o === "object" ? o : null; } catch (e) { return null; } }
+  function mergeRemote(rd) {
+    var rem = obj(rd && rd[PK]), loc = obj(ls.getItem(PK));
+    if (!rem || !loc) return false;
+    loc.decks = loc.decks || {}; loc.deleted = loc.deleted || []; loc.sources = loc.sources || {};
+    var del = {}, changed = false;
+    loc.deleted.concat(rem.deleted || []).forEach(function (id) { del[id] = 1; });
+    Object.keys(del).forEach(function (id) {
+      if (loc.decks[id]) { delete loc.decks[id]; changed = true; }
+      if (loc.deleted.indexOf(id) < 0) { loc.deleted.push(id); changed = true; }
+    });
+    Object.keys(rem.decks || {}).forEach(function (id) {
+      if (del[id] || loc.decks[id]) return;
+      loc.decks[id] = rem.decks[id]; changed = true;
+      var src = rem.sources && rem.sources[id];
+      if (src && !(id in loc.sources)) loc.sources[id] = src;
+    });
+    if (!changed) return false;
+    try { rawSet.call(ls, PK, JSON.stringify(loc)); } catch (e) { return false; }
+    if (window.__reloadStaticDB) window.__reloadStaticDB();
+    return true;
+  }
+  var pushing = false, again = false;
   async function push() {
     if (!sb || !user || !allowed) return;
+    if (pushing) { again = true; return; }
+    pushing = true;
+    try { await pushOnce(); } finally { pushing = false; if (again) { again = false; push(); } }
+  }
+  cloud.pushNow = function () { if (user && allowed) { clearTimeout(timer); timer = setTimeout(push, 300); } };
+  async function pushOnce() {
     var m = meta();
     try {
       setState("saving");
+      if (m.remoteAt) {
+        var h = await sb.from("medij_state").select("updated_at").eq("user_id", user.id).maybeSingle();
+        if (!h.error && h.data && new Date(h.data.updated_at).getTime() !== new Date(m.remoteAt).getTime()) {
+          var full = await sb.from("medij_state").select("data").eq("user_id", user.id).maybeSingle();
+          if (!full.error && full.data && mergeRemote(full.data.data)) { try { window.dispatchEvent(new Event("medij-remote-merge")); } catch (e) {} }
+        }
+      }
       var now = new Date().toISOString();
       var r = await sb.from("medij_state").upsert({ user_id: user.id, data: snapshot(), updated_at: now }, { onConflict: "user_id" }).select("updated_at").single();
       if (r.error) throw r.error;
@@ -61,9 +101,14 @@
       clearLocal(); setMeta({ uid: user.id, dirty: false }); return true;
     }
     if (!row) { setMeta(Object.assign(m, { uid: user.id })); if (hasLocal()) await push(); else setState("ok"); return false; }
-    var remoteNewer = !m.remoteAt || new Date(row.updated_at) > new Date(m.remoteAt);
+    /* « a changé » plutôt que « plus récent » : les horloges des téléphones ne sont pas toujours à l'heure */
+    var remoteNewer = !m.remoteAt || new Date(row.updated_at).getTime() !== new Date(m.remoteAt).getTime();
     if (remoteNewer && (!m.dirty || new Date(row.updated_at).getTime() > (m.localAt || 0))) {
-      applyRemote(row.data); setMeta({ uid: user.id, remoteAt: row.updated_at, dirty: false });
+      var keep = m.dirty ? { "medij-progress-v1": ls.getItem(PK) } : null;
+      applyRemote(row.data);
+      /* modifications locales pas encore envoyées : on garde les nouveaux chapitres et les suppressions */
+      var merged = keep && mergeRemote(keep);
+      setMeta({ uid: user.id, remoteAt: row.updated_at, dirty: !!merged, localAt: Date.now() });
       return true;
     }
     if (m.dirty) await push(); else setState("ok");
