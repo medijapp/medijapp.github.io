@@ -285,6 +285,7 @@
           (x.statut !== "refuse" ? btn("refuse", "⛔ Refuser", "#b5533f") : "") +
           (x.statut !== "en_attente" ? btn("en_attente", "⏳ En attente", "#8a6b78") : "") + "</div></div>";
       }).join("") : "<p>Aucun autre compte pour l'instant.</p>") + "</div>" +
+      '<a class="mjc-p" href="gestion.html" style="display:block;text-align:center;text-decoration:none">📊 Ouvrir le tableau de bord complet</a>' +
       '<button class="mjc-s" id="mjc-ax">Fermer</button>';
     o.querySelector("#mjc-b").innerHTML = html;
     o.querySelectorAll("button[data-u]").forEach(function (b) {
@@ -330,6 +331,26 @@
     var o = box('<h2>Nouveau mot de passe</h2><input id="mjc-w" type="password" autocomplete="new-password" placeholder="Nouveau mot de passe"><button class="mjc-p" id="mjc-go">Enregistrer</button>');
     o.querySelector("#mjc-go").onclick = async function () { var r = await sb.auth.updateUser({ password: o.querySelector("#mjc-w").value }); if (r.error) msg(o, FR(r.error), true); else close(); };
   }
+
+  /* ---------- Signalement automatique des erreurs (visibles dans gestion.html) ---------- */
+  var errVus = {};
+  function report(message, where) {
+    try {
+      if (!sb || !user || !allowed || isAdmin() || !navigator.onLine) return;
+      message = String(message || "").slice(0, 400);
+      if (!message || /ResizeObserver|^Script error\.?$|extension:\/\/|Failed to fetch|NetworkError|Load failed|AbortError|cancelled|stop$/i.test(message + " " + (where || ""))) return;
+      var cle = message.slice(0, 120); if (errVus[cle]) return; errVus[cle] = 1;
+      var jour = new Date().toISOString().slice(0, 10), k = "medij-bugs-" + jour, n = +(ls.getItem(k) || 0);
+      if (n >= 5) return; rawSet.call(ls, k, String(n + 1));
+      var ecran = ""; try { var t = document.querySelector(".topbar .t"); ecran = (t && t.textContent) || ""; } catch (e) {}
+      var ua = navigator.userAgent, app = /Android/i.test(ua) ? "Android" : /iPhone|iPad/i.test(ua) ? "iPhone/iPad" : /Windows/i.test(ua) ? "Windows" : /Mac/i.test(ua) ? "Mac" : "autre";
+      var texte = "🐞 " + message + (where ? "\nOù : " + String(where).slice(0, 200) : "") + (ecran ? "\nÉcran : " + ecran : "") + "\nAppareil : " + app + (/Chrome/i.test(ua) ? " · Chrome" : /Safari/i.test(ua) ? " · Safari" : "") + "\nVersion : " + (window.__BUILD || "?");
+      sb.from("medij_avis").insert({ texte: texte, email: user.email || null }).then(function () {}, function () {});
+    } catch (e) {}
+  }
+  cloud.report = report;
+  window.addEventListener("error", function (e) { if (!e || !e.message) return; report(e.message, (e.filename || "").split("/").pop() + ":" + (e.lineno || "?")); });
+  window.addEventListener("unhandledrejection", function (e) { var r = e && e.reason; var m = r && (r.message || (typeof r === "string" ? r : "")); if (m) report(m, "promesse"); });
 
   /* ---------- démarrage ---------- */
   if (!window.supabase || !window.supabase.createClient) { cloud.ready = Promise.resolve(); return; }

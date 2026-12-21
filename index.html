@@ -19,7 +19,7 @@
 <script src="static-db.js"></script>
 <script src="medij-defi.js" defer></script>
 <script src="medij-tuto.js" defer></script>
-<script>window.__BUILD="20261208190500";(function(){var busy=false;function chk(){if(busy||!navigator.onLine)return;busy=true;fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j&&j.v&&j.v!==window.__BUILD){var k="rev-upd-"+j.v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}var p=[];if(window.caches)p.push(caches.keys().then(function(ks){return Promise.all(ks.map(function(x){return caches.delete(x)}))}));if(navigator.serviceWorker)p.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.update()}))}));Promise.all(p).catch(function(){}).then(function(){location.reload()})}}).catch(function(){}).then(function(){busy=false})}addEventListener("load",chk);document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
+<script>window.__BUILD="20261221150000";(function(){var busy=false;function chk(){if(busy||!navigator.onLine)return;busy=true;fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j&&j.v&&j.v!==window.__BUILD){var k="rev-upd-"+j.v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}var p=[];if(window.caches)p.push(caches.keys().then(function(ks){return Promise.all(ks.map(function(x){return caches.delete(x)}))}));if(navigator.serviceWorker)p.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.update()}))}));Promise.all(p).catch(function(){}).then(function(){location.reload()})}}).catch(function(){}).then(function(){busy=false})}addEventListener("load",chk);document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
 <title>MédiJ</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -684,7 +684,7 @@ function deleteDeck(id){
 /* le compte a fusionné les chapitres d'un autre appareil : on recharge la liste */
 window.addEventListener("medij-remote-merge",async()=>{if(!db)return;try{const snap=await db.collection("decks").limit(1000).get();const keep=new Set(S.dirty);const fresh=snap.docs.filter(x=>x.exists).map(x=>({...clone(x.data()),id:x.id}));S.decks=[...S.decks.filter(d=>keep.has(d.id)),...fresh.filter(d=>!keep.has(d.id))];sortDecks();const busy=S.view==="new"||S.view==="classe"||(S.view==="deck"&&(S.tab==="edit"||S.session));if(!busy)render()}catch(e){}});
 function setSync(m){S.syncMsg=m;const el=$(".sync");if(el)el.textContent=m}
-function toast(m){const t=document.createElement("div");t.className="toast";t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2200)}
+function toast(m){if(/erreur|impossible|échec|n'a pas pu|illisible|plantage/i.test(String(m)))try{window.__MEDIJ_CLOUD?.report?.("Message affiché : "+m,"")}catch(e){}const t=document.createElement("div");t.className="toast";t.textContent=m;document.body.appendChild(t);setTimeout(()=>t.remove(),2200)}
 
 /* Mini-markdown pour les fiches */
 const IMG_RE=/^!\[(.*?)\]\((\S+?)\)\s*$/;
