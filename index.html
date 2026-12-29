@@ -14,12 +14,12 @@
 <link rel="icon" href="icon-192.png?v=2">
 <script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="medij-cloud.js?v=20261229180000"></script>
+<script src="medij-cloud.js?v=20261229190000"></script>
 <script src="data.js"></script>
 <script src="static-db.js"></script>
 <script src="medij-defi.js" defer></script>
-<script src="medij-tuto.js?v=20261229180000" defer></script>
-<script>window.__BUILD="20261229180000";(function(){var busy=false;function chk(){if(busy||!navigator.onLine)return;busy=true;fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j&&j.v&&j.v!==window.__BUILD){var k="rev-upd-"+j.v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}var p=[];if(window.caches)p.push(caches.keys().then(function(ks){return Promise.all(ks.map(function(x){return caches.delete(x)}))}));if(navigator.serviceWorker)p.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.update()}))}));Promise.all(p).catch(function(){}).then(function(){location.reload()})}}).catch(function(){}).then(function(){busy=false})}addEventListener("load",chk);document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
+<script src="medij-tuto.js?v=20261229190000" defer></script>
+<script>window.__BUILD="20261229190000";(function(){var busy=false;function chk(){if(busy||!navigator.onLine)return;busy=true;fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j&&j.v&&j.v!==window.__BUILD){var k="rev-upd-"+j.v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}var p=[];if(window.caches)p.push(caches.keys().then(function(ks){return Promise.all(ks.map(function(x){return caches.delete(x)}))}));if(navigator.serviceWorker)p.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.update()}))}));Promise.all(p).catch(function(){}).then(function(){location.reload()})}}).catch(function(){}).then(function(){busy=false})}addEventListener("load",chk);document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
 <title>MédiJ</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -57,6 +57,7 @@ h3{font-size:1.05rem;font-weight:600}
 .label{font-family:var(--f-mono);font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
 .muted{color:var(--muted)}
 button,input,textarea,select{font:inherit;color:inherit}
+input,textarea,select{font-size:16px!important}
 button{cursor:pointer}
 :focus-visible{outline:3px solid var(--scrub);outline-offset:2px}
 .topbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bar);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);display:flex;align-items:center;gap:10px;padding-block:14px 10px;border-bottom:1px solid var(--line);margin-bottom:18px}
@@ -1503,7 +1504,7 @@ function impLog(f,msg){f.status=msg;impRefresh()}
 
 async function readFiles(files,purpose){
   X.imp=X.imp&&X.imp.purpose===purpose?X.imp:{purpose,files:[],text:"",busy:false};
-  const imp=X.imp;imp.busy=true;
+  const imp=X.imp;imp.files=imp.files.filter(f=>words(f.text||""));imp.busy=true;
   for(const file of files){
     const f={name:fixName(file.name),kind:kindOf(file),size:file.size,file,status:"En attente",pages:[],text:""};imp.files.push(f);impRefresh();
     try{
@@ -1512,10 +1513,12 @@ async function readFiles(files,purpose){
       else if(f.kind==="docx")await readDocx(f);
       else if(f.kind==="image"){f.pages=[{n:1,text:"",blob:file,thumb:URL.createObjectURL(file),needOcr:true}];await ocrPages(f);}
       else if(f.kind==="text"){f.text=await file.text();f.status="Texte lu"}
-      else if(f.kind==="ppt"){f.status="Ancien format .ppt : enregistre-le en .pptx ou en PDF, puis réimporte-le."}
+      else if(f.kind==="ppt")await readPpt(f);
       else f.status="Format non pris en charge";
-      if(f.pages.length)f.text=f.pages.map(p=>(f.kind==="pptx"?"[Diapo ":"[Page ")+p.n+"]\n"+(p.text||"").trim()).join("\n\n");
     }catch(e){f.status="Erreur : "+aiErr(e);f.err=String(e?.message||e?.code||e||"")}
+    /* une image illisible ne fait plus perdre le texte déjà lu */
+    if(f.pages.length)f.text=f.pages.map(p=>(f.kind==="pptx"?"[Diapo ":"[Page ")+p.n+"]\n"+(p.text||"").trim()).join("\n\n");
+    if(f.err&&f.pages.reduce((n,p)=>n+words(p.text||""),0)>=30)f.status=`${f.pages.length} ${f.kind==="pptx"?"diapos":"pages"} lues · le texte de certaines images manque`;
     if(f.kind==="pdf"&&words(f.text||"")<20)await aiReadPdf(f);
     impRefresh();
   }
@@ -1565,6 +1568,16 @@ async function readPptx(f){
   f.status=`${slides.length} diapos lues`+(f.pages.some(p=>p.slideImg)?" · images trouvées":"");
   if(f.pages.some(p=>p.needOcr))await ocrPages(f);
 }
+/* anciens PowerPoint (.ppt) ; certains sont en fait des .pptx mal nommés */
+async function readPpt(f){
+  impLog(f,"Ouverture du PowerPoint…");const buf=await f.file.arrayBuffer(),h=new Uint8Array(buf,0,Math.min(2,buf.byteLength));
+  if(h[0]===0x50&&h[1]===0x4B){f.kind="pptx";return readPptx(f)}
+  await withTO(loadScript("lib/ppt.js"),60000,"Le lecteur de fichiers met trop de temps à se charger : vérifie ta connexion internet.");
+  f.pages=window.lirePpt(buf).map((d,i)=>{const blob=d.img?new Blob([d.img],{type:d.type}):null;
+    return {n:i+1,text:d.text,blob,thumb:blob?URL.createObjectURL(blob):null,needOcr:!!blob&&d.text.replace(/\s/g,"").length<40,slideImg:!!blob}});
+  f.kind="pptx";f.status=`${f.pages.length} diapos lues`+(f.pages.some(p=>p.slideImg)?" · images trouvées":"");
+  if(f.pages.some(p=>p.needOcr))await ocrPages(f);
+}
 async function readDocx(f){
   impLog(f,"Ouverture du document Word…");await withTO(loadScript(JSZIP),60000,"Le lecteur de fichiers met trop de temps à se charger : vérifie ta connexion internet.");
   const zip=await window.JSZip.loadAsync(await f.file.arrayBuffer());const x=zip.file("word/document.xml");if(!x)throw new Error("document vide");
@@ -1588,19 +1601,28 @@ async function ocrPages(f){
 function impInner(){
   const imp=X.imp;if(!imp||!imp.files.length)return "";
   const figPages=imp.files.flatMap(f=>f.pages.filter(p=>p.thumb).map(p=>({f,p})));
-  return `<div class="stack" style="gap:8px">${imp.files.map(f=>`<div class="mini" style="flex-wrap:wrap"><span style="white-space:normal;overflow:visible"><strong>${esc(f.name)}</strong></span><span class="pill">${esc(f.kind.toUpperCase())}</span><span class="help" style="flex-basis:100%;margin:2px 0 0;white-space:normal;${/^Erreur|impossible|Aucun texte|trop lourd/.test(f.status)?"color:var(--late)":""}">${esc(f.status)}</span></div>`).join("")}</div>
+  return `<div class="stack" style="gap:8px">${imp.files.map(f=>`<div class="mini" style="flex-wrap:wrap"><span style="white-space:normal;overflow:visible"><strong>${esc(f.name)}</strong></span><span class="pill">${esc({pptx:"PowerPoint",ppt:"PowerPoint",docx:"Word",image:"Photo",text:"Texte",pdf:"PDF"}[f.kind]||f.kind)}</span><span class="help" style="flex-basis:100%;margin:2px 0 0;white-space:normal;${/^Erreur|impossible|Aucun texte|trop lourd/.test(f.status)?"color:var(--late)":""}">${esc(f.status)}</span></div>`).join("")}</div>
   ${imp.busy?`<p class="help">Lecture en cours… tu peux attendre ici.</p>`:`
   ${figPages.length&&imp.purpose==="cours"?`<details class="item"><summary>Choisir les schémas originaux à garder (${figPages.filter(x=>x.p.fig).length} choisi${figPages.filter(x=>x.p.fig).length>1?"s":""})</summary><div><p class="help">Touche les pages ou diapos qui contiennent un schéma, une figure ou un tableau important : elles seront intégrées telles quelles dans la fiche, au bon endroit.</p><div class="thumbs">${figPages.map(({f,p},i)=>`<button class="thumb ${p.fig?"on":""}" data-act="impfig" data-i="${i}"><img src="${p.thumb}" alt="Page ${p.n}"><span>${f.kind==="pptx"?"Diapo":"Page"} ${p.n}${p.fig?" ✓":""}</span></button>`).join("")}</div></div></details>`:""}
-  ${imp.purpose==="cours"&&words(imp.text)>=30?cfTitreBox():""}
-  ${X.form?.simple&&words(imp.text)>=30?`<details><summary class="help">Voir ou corriger le texte lu (${words(imp.text)} mots)</summary><textarea id="imp-text" rows="9" style="margin-top:8px">${esc(imp.text)}</textarea></details>`:`<label class="f">Texte extrait (tu peux le corriger)<textarea id="imp-text" rows="9">${esc(imp.text)}</textarea></label>
-  <p class="help">${words(imp.text)} mots extraits.</p>`}
+  ${X.form?.simple?impSimple(imp):`
+  <label class="f">Texte extrait (tu peux le corriger)<textarea id="imp-text" rows="9">${esc(imp.text)}</textarea></label>
+  <p class="help">${words(imp.text)} mots extraits.</p>
   ${imp.purpose==="cours"&&!words(imp.text)?`<div class="callout">Le texte de ce fichier n'a pas pu être lu. Solution : ouvre ton PDF, <strong>Tout sélectionner → Copier</strong>, puis colle le texte dans la case ci-dessus, et touche un des boutons ci-dessous.</div>`:""}
   ${imp.purpose==="cours"?`<div class="stack" style="gap:8px">
       <button class="btn" data-act="cgen" ${aiOK()?"":"disabled"}>Créer la fiche, les flashcards et les QCM depuis ce support</button>${GEN_MAX>100||window.__MEDIJ_CLOUD?.isAdmin?.()?"":`<span class="help">${genLeft()} cours sur ${GEN_MAX} encore possibles aujourd'hui.</span>`}
       <button class="btn ${aiOK()?"ghost":""}" data-act="genlocalall">⚡ Tout créer sans IA (instantané, illimité)</button>
-      ${X.form?.simple?`<details><summary class="help">Autres options</summary><div class="stack" style="gap:8px;margin-top:8px">`:""}<button class="btn ghost" data-act="csrc">Enregistrer seulement comme cours source</button>
-      <button class="btn ghost" data-act="cprof">Ajouter aux notes du prof (sans doublon)</button>${X.form?.simple?"</div></details>":""}${aiOK()?"":noAI}</div>`:""}`}`;
+      <button class="btn ghost" data-act="csrc">Enregistrer seulement comme cours source</button>
+      <button class="btn ghost" data-act="cprof">Ajouter aux notes du prof (sans doublon)</button>${aiOK()?"":noAI}</div>`:""}`}`}`;
 }
+function impSimple(imp){const n=words(imp.text);
+  if(n<30)return `<div class="callout"><strong>${n?"Il y a trop peu de texte dans ce fichier.":"MédiJ n'a pas réussi à lire ce fichier."}</strong> Essaie avec le même cours en PDF, ou avec des photos nettes des pages. Tu peux aussi copier le texte du cours et le coller avec « Ou copier-coller le texte du cours », juste au-dessus.</div>`;
+  const sans=`<button class="btn ${aiOK()?"ghost":""}" data-act="genlocalall">${aiOK()?"Version rapide, moins complète":"Créer mes révisions"}</button>`;
+  return `<div class="stack" style="gap:12px;margin-top:6px">${cfTitreBox()}
+  ${aiOK()?`<button class="btn" data-act="cgen" style="width:100%">Créer mes révisions</button>`:sans}
+  <p class="help" style="margin:0;text-align:center">Fiche, flashcards et QCM faits à partir de ton cours</p>
+  <details><summary class="help">Autres options</summary><div class="stack" style="gap:8px;margin-top:8px">${aiOK()?sans+`<p class="help" style="margin:0">La version rapide marche tout de suite, même quand le service est très demandé.</p>`:""}
+    <button class="btn ghost" data-act="csrc">Garder le cours sans créer de révisions</button><button class="btn ghost" data-act="cprof">Ajouter aux notes du prof</button>
+    <label class="f">Texte lu dans ton cours (${n} mots)<textarea id="imp-text" rows="9">${esc(imp.text)}</textarea></label></div></details></div>`}
 function impFigList(){const imp=X.imp;if(!imp)return [];return imp.files.flatMap(f=>f.pages.filter(p=>p.fig&&p.blob).map(p=>({n:p.n,blob:p.blob,unit:f.kind==="pptx"?"Diapo":"Page"})))}
 
 /* ---------- Génération fiche + flashcards + QCM à partir d'un cours importé ---------- */

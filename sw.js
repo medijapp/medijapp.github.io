@@ -1,5 +1,5 @@
-const V="medij-20261229180000";
-const CORE=["./","index.html","data.js","static-db.js","medij-cloud.js?v=20261229180000","medij-defi.js","medij-tuto.js?v=20261229180000","manifest.webmanifest","icon-192.png","icon-512.png","apple-touch-icon.png","badge-96.png"];
+const V="medij-20261229190000";
+const CORE=["./","index.html","data.js","static-db.js","medij-cloud.js?v=20261229190000","medij-defi.js","medij-tuto.js?v=20261229190000","manifest.webmanifest","icon-192.png","icon-512.png","apple-touch-icon.png","badge-96.png"];
 const IMGS=[];
 self.addEventListener("install",e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(CORE).then(()=>c.addAll(IMGS).catch(()=>{}))).then(()=>self.skipWaiting()))});
 self.addEventListener("activate",e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith("medij-")&&k!==V).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
