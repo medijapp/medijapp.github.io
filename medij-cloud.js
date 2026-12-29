@@ -145,8 +145,8 @@
   }
 
   /* ---------- interface ---------- */
-  var css = "#mjc-pill{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));right:10px;z-index:50;border:0;border-radius:999px;padding:5px 10px;font:600 12px system-ui,sans-serif;background:#b4506f;color:#fff;opacity:.88;box-shadow:0 2px 8px rgba(0,0,0,.2)}" +
-    "#mjc-adm{position:fixed;top:calc(40px + env(safe-area-inset-top,0px));right:10px;z-index:50;border:0;border-radius:999px;padding:5px 10px;font:700 12px system-ui,sans-serif;background:#3f8a62;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.2);cursor:pointer}" +
+  var css = "#mjc-pill{position:fixed;top:calc(76px + env(safe-area-inset-top,0px));left:10px;z-index:50;border:0;border-radius:999px;padding:5px 10px;font:600 12px system-ui,sans-serif;background:#b4506f;color:#fff;opacity:.88;box-shadow:0 2px 8px rgba(0,0,0,.2)}" +
+    "#mjc-adm{position:fixed;top:calc(76px + env(safe-area-inset-top,0px));right:10px;z-index:50;border:0;border-radius:999px;padding:5px 10px;font:700 12px system-ui,sans-serif;background:#3f8a62;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.2);cursor:pointer}" +
     "#mjc-pill.err{background:#b5533f}#mjc-pill.loc{background:#6b5f66}" +
     "#mjc-o{position:fixed;inset:0;z-index:60;background:rgba(74,26,44,.55);display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,-apple-system,sans-serif}" +
     "#mjc-b{background:#fff;color:#1f2430;border-radius:20px;max-width:400px;width:100%;padding:22px;display:flex;flex-direction:column;gap:12px;box-shadow:0 12px 40px rgba(0,0,0,.25)}" +

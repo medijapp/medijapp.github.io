@@ -14,12 +14,12 @@
 <link rel="icon" href="icon-192.png">
 <script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="medij-cloud.js?v=20261229143000"></script>
+<script src="medij-cloud.js?v=20261229150000"></script>
 <script src="data.js"></script>
 <script src="static-db.js"></script>
 <script src="medij-defi.js" defer></script>
-<script src="medij-tuto.js" defer></script>
-<script>window.__BUILD="20261229143000";(function(){var busy=false;function chk(){if(busy||!navigator.onLine)return;busy=true;fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j&&j.v&&j.v!==window.__BUILD){var k="rev-upd-"+j.v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}var p=[];if(window.caches)p.push(caches.keys().then(function(ks){return Promise.all(ks.map(function(x){return caches.delete(x)}))}));if(navigator.serviceWorker)p.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.update()}))}));Promise.all(p).catch(function(){}).then(function(){location.reload()})}}).catch(function(){}).then(function(){busy=false})}addEventListener("load",chk);document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
+<script src="medij-tuto.js?v=20261229150000" defer></script>
+<script>window.__BUILD="20261229150000";(function(){var busy=false;function chk(){if(busy||!navigator.onLine)return;busy=true;fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j&&j.v&&j.v!==window.__BUILD){var k="rev-upd-"+j.v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}var p=[];if(window.caches)p.push(caches.keys().then(function(ks){return Promise.all(ks.map(function(x){return caches.delete(x)}))}));if(navigator.serviceWorker)p.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.update()}))}));Promise.all(p).catch(function(){}).then(function(){location.reload()})}}).catch(function(){}).then(function(){busy=false})}addEventListener("load",chk);document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
 <title>MédiJ</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -128,6 +128,10 @@ textarea{resize:vertical;min-height:90px;line-height:1.45}
 .tabbar button{flex:1;max-width:200px;border:0;background:transparent;border-radius:12px;padding:8px;font-weight:700;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px;font-size:.8rem}
 .tabbar button[aria-current="page"]{color:var(--scrub);background:var(--scrub-soft)}
 .tabbar svg{width:22px;height:22px}
+.quick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.quick button{border:1px solid var(--line);background:var(--surface);color:inherit;border-radius:18px;padding:14px 10px;font-weight:700;font-size:.95rem;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer}
+.quick i{font-style:normal;font-size:1.5rem;line-height:1}
+#mjc-pill:not(.err):not(.loc),#mh-btn,#dj-btn{display:none!important}
 .sheet{position:fixed;inset:0;z-index:9;background:rgba(0,0,0,.45);display:grid;place-items:end center;padding:16px}
 .sheet .box{background:var(--surface);border-radius:18px;padding:20px;max-width:440px;width:100%;display:flex;flex-direction:column;gap:12px;margin-bottom:env(safe-area-inset-bottom,0px)}
 .timer{font-family:var(--f-display);font-weight:800;font-size:4.2rem;text-align:center;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
@@ -877,7 +881,7 @@ function render(){
   if(S.focus){const id=S.focus;S.focus=null;requestAnimationFrame(()=>{const el=document.getElementById(id);if(!el)return;if(el.tagName==="DETAILS")el.open=true;el.scrollIntoView({block:"center"});el.classList.remove("flash");void el.offsetWidth;el.classList.add("flash")})}
 }
 function topbar(title,back){
-  return `<div class="topbar">${back?`<button class="iconbtn" data-act="back" aria-label="Retour">${IC.back}</button>`:""}<div class="grow"><div class="t">${esc(title)}</div></div><span class="sync">${esc(S.syncMsg)}</span>${S.view!=="search"?`<button class="iconbtn" data-act="nav" data-v="search" aria-label="Rechercher">${IC.search}</button>`:""}</div>`;
+  return `<div class="topbar">${back?`<button class="iconbtn" data-act="back" aria-label="Retour">${IC.back}</button>`:""}<div class="grow"><div class="t">${esc(title)}</div></div><span class="sync">${esc(S.syncMsg)}</span><button class="iconbtn" data-act="aide" aria-label="Aide">❓</button><button class="iconbtn" data-act="compte" aria-label="Mon compte">👤</button>${!["search","home","matieres"].includes(S.view)?`<button class="iconbtn" data-act="nav" data-v="search" aria-label="Rechercher">${IC.search}</button>`:""}</div>`;
 }
 function searchBox(id,val,ph){return `<label class="searchbar">${IC.search}<input type="search" id="${id}" value="${esc(val)}" placeholder="${esc(ph)}" autocomplete="off" enterkeyhint="search" aria-label="Rechercher"></label>`}
 function renderTabbar(){
@@ -1223,6 +1227,10 @@ document.addEventListener("click",e=>{
   const a=b.dataset.act, d=getDeck(S.deckId);
   const go=()=>{render()};
   switch(a){
+    case "aide":window.medijAide?.();break;
+    case "compte":document.getElementById("mjc-pill")?.click();break;
+    case "defi":document.getElementById("dj-btn")?.click();break;
+    case "quick":quickSheet(b.dataset.t);break;
     case "nav":S.view=b.dataset.v;S.session=null;S.editing=null;go();window.scrollTo(0,0);if(S.view==="search")focusSearch();break;
     case "back":{const from=S.view;if(from==="cas"&&X.casOpen){X.casOpen=null;go();window.scrollTo(0,0);break}if(from==="classe"&&X.form){X.form=null;X.imp=null;go();window.scrollTo(0,0);break}
       if(from==="revise"&&X.xs){X.xs=null;go();break}
@@ -2400,6 +2408,15 @@ function auHome(t){if(!TTS)return "";let L=S.decks.filter(d=>!d.example&&(d.fich
   return `<div class="panel stack" style="margin-bottom:14px"><div class="label">🎧 Mode écoute · ${L.length>8?8:L.length} cours</div><p class="help" style="margin:0">Révise en marchant ou dans le bus : écoute ${lab} à la suite. L'écran reste allumé pendant l'écoute.</p>
     <div class="row"><button class="btn small" data-act="auqueue" data-m="quiz" data-ids="${ids}">❓ Questions à l'oral</button><button class="btn soft small" data-act="auqueue" data-m="explain" data-ids="${ids}">🗣️ Explications</button><button class="btn ghost small" data-act="auqueue" data-m="fiche" data-ids="${ids}">📄 Fiches</button></div></div>`}
 /* ---------- Tableau de bord ---------- */
+/* accueil : les actions principales, en grand et toujours au même endroit */
+function quickSheet(tab){const o=$("#overlay"),nm=tab==="cards"?"flashcards":"QCM",n=d=>((tab==="cards"?d.cards:d.qcm)||[]).length;
+  const L=perDecks().filter(n).sort((a,b)=>(a.matiere||"").localeCompare(b.matiere||"","fr")||a.name.localeCompare(b.name,"fr"));
+  o.innerHTML=`<div class="sheet"><div class="box"><h3>${L.length?"Quel chapitre ?":"Pas encore de "+nm}</h3>
+    ${L.length?`<div class="stack" style="gap:8px;max-height:55vh;overflow:auto">${L.map(d=>`<button class="mini qs-go" data-act="goto" data-id="${d.id}" data-tab="${tab}"><span><strong>${esc(d.name)}</strong> <span class="muted">· ${esc(d.matiere||"")}</span></span><span class="pill">${n(d)}</span></button>`).join("")}</div>`:`<p class="help">${perDecks().length?"Ouvre un chapitre dans Matières pour créer ses "+nm+".":"Importe d'abord un cours : tes "+nm+" seront créés à partir de lui."}</p>${perDecks().length?"":`<button class="btn qs-go" data-act="cnew" data-imp="1">📥 Importer un cours</button>`}`}
+    <button class="btn ghost" id="qs-no">Fermer</button></div></div>`;
+  $("#qs-no").onclick=()=>{o.innerHTML=""};o.querySelectorAll(".qs-go").forEach(b=>b.addEventListener("click",()=>setTimeout(()=>{o.innerHTML=""},0)))}
+function quickHome(){return `<div class="section"><h2>Que veux-tu faire ?</h2><button class="btn" style="width:100%;padding:16px;font-size:1.05rem" data-act="cnew" data-imp="1">📥 Importer un cours</button>
+  <div class="quick">${[["quick","🃏","Flashcards",'data-t="cards"'],["quick","✅","QCM",'data-t="qcm"'],["nav","✦","Poser une question",'data-v="assist"'],["defi","🎯","Défi du jour",""]].map(([a,i,l,x])=>`<button data-act="${a}" ${x}><i>${i}</i>${l}</button>`).join("")}</div></div>`}
 function viewHome(){
   const t=today();
   const jDue=S.decks.filter(d=>{const i=jInfo(d);return i.status==="due"||i.status==="late"});
@@ -2425,7 +2442,8 @@ function viewHome(){
       <div class="stat"><b>${cardsDue}</b><span>cartes à revoir</span></div>
       <div class="stat"><b>${semPct}%</b><span>${esc(curPer())}</span></div>
     </div></div>
-  ${searchBox("hq","","Chercher un chapitre, une notion, un mot-clé…")}
+  ${quickHome()}
+  ${searchBox("hq","","Chercher un chapitre, une notion…")}
   ${X.chrono?`<button class="mini" data-act="nav" data-v="timer" style="margin-bottom:14px;border-color:var(--scrub)"><span><strong>Séance en cours</strong> · ${esc(X.chrono.act?X.chrono.act.title:getDeck(X.chrono.deckId)?.name||"")}</span><span class="pill">${X.chrono.running?"en cours":"en pause"}</span></button>`:""}
   ${calHome(t)}${avHome()}${loadLine(t)}${auHome(t)}<div class="section"><div class="row" style="justify-content:space-between"><h2>Ma journée</h2><span class="row" style="gap:6px;flex-wrap:nowrap"><button class="iconbtn" data-act="themetog" aria-label="Changer de thème">${curTheme()==="dark"?"☀️":"🌙"}</button><button class="iconbtn" data-act="ntopen" aria-label="Rappels">🔔</button><button class="btn ghost small" data-act="nav" data-v="plan">Planning</button></span></div>
     ${!X.loaded?`<div class="help">Chargement…</div>`:plan?`<p class="help">${done.length}/${plan.blocks.length+fx.length} fait${done.length>1?"s":""} · touche ✓ dès qu'une activité est faite.</p>${dayTimeline(t,plan,fx)}`:`<div class="empty">Ajoute ton emploi du temps dans Planning pour un programme sur mesure.</div>`}
@@ -3901,7 +3919,7 @@ document.addEventListener("change",e=>{
 document.addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey&&e.target.id==="as-in"){e.preventDefault();const q=e.target.value;e.target.value="";askAssist(q)}else if(e.key==="Enter"&&e.target.id==="nl-in"){e.preventDefault();nlEdit(e.target.value)}else if(e.key==="Enter"&&e.target.id==="askq"){e.preventDefault();const d=getDeck(S.deckId);const q=e.target.value;e.target.value="";if(d)doAsk(d,q)}});
 setInterval(()=>{if(S.view==="timer"&&X.chrono?.running)tickChrono()},1000);
 function renderFab(){let f=document.getElementById("fab");if(!f){f=document.createElement("div");f.id="fab";document.body.appendChild(f)}
-  const hide=S.view==="assist"||S.session||X.xs||(S.view==="classe"&&X.form)||(S.view==="deck"&&S.tab==="edit");
+  const hide=S.view==="assist"||S.view==="home"||S.session||X.xs||(S.view==="classe"&&X.form)||(S.view==="deck"&&S.tab==="edit");
   f.innerHTML=hide?"":`<button class="fab" data-act="nav" data-v="assist" aria-label="Demander à l'assistant">✦ Demander</button>`}
 
 document.addEventListener("input",e=>{if(e.target.id==="ch-note"&&X.chrono){X.chrono.note=e.target.value;chronoSave()}});
