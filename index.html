@@ -14,12 +14,12 @@
 <link rel="icon" href="icon-192.png?v=2">
 <script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="medij-cloud.js?v=20261229170000"></script>
+<script src="medij-cloud.js?v=20261229180000"></script>
 <script src="data.js"></script>
 <script src="static-db.js"></script>
 <script src="medij-defi.js" defer></script>
-<script src="medij-tuto.js?v=20261229170000" defer></script>
-<script>window.__BUILD="20261229170000";(function(){var busy=false;function chk(){if(busy||!navigator.onLine)return;busy=true;fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j&&j.v&&j.v!==window.__BUILD){var k="rev-upd-"+j.v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}var p=[];if(window.caches)p.push(caches.keys().then(function(ks){return Promise.all(ks.map(function(x){return caches.delete(x)}))}));if(navigator.serviceWorker)p.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.update()}))}));Promise.all(p).catch(function(){}).then(function(){location.reload()})}}).catch(function(){}).then(function(){busy=false})}addEventListener("load",chk);document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
+<script src="medij-tuto.js?v=20261229180000" defer></script>
+<script>window.__BUILD="20261229180000";(function(){var busy=false;function chk(){if(busy||!navigator.onLine)return;busy=true;fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j&&j.v&&j.v!==window.__BUILD){var k="rev-upd-"+j.v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}var p=[];if(window.caches)p.push(caches.keys().then(function(ks){return Promise.all(ks.map(function(x){return caches.delete(x)}))}));if(navigator.serviceWorker)p.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.update()}))}));Promise.all(p).catch(function(){}).then(function(){location.reload()})}}).catch(function(){}).then(function(){busy=false})}addEventListener("load",chk);document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
 <title>MédiJ</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -128,6 +128,7 @@ textarea{resize:vertical;min-height:90px;line-height:1.45}
 .tabbar button{flex:1;max-width:200px;border:0;background:transparent;border-radius:12px;padding:8px;font-weight:700;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px;font-size:.8rem}
 .tabbar button[aria-current="page"]{color:var(--scrub);background:var(--scrub-soft)}
 .tabbar svg{width:22px;height:22px}
+.sync[hidden]{display:none}
 .quick{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
 .quick button{border:1px solid var(--line);background:var(--surface);color:inherit;border-radius:18px;padding:14px 10px;font-weight:700;font-size:.95rem;display:flex;flex-direction:column;align-items:center;gap:6px;cursor:pointer}
 .quick i{font-style:normal;font-size:1.5rem;line-height:1}
@@ -881,7 +882,7 @@ function render(){
   if(S.focus){const id=S.focus;S.focus=null;requestAnimationFrame(()=>{const el=document.getElementById(id);if(!el)return;if(el.tagName==="DETAILS")el.open=true;el.scrollIntoView({block:"center"});el.classList.remove("flash");void el.offsetWidth;el.classList.add("flash")})}
 }
 function topbar(title,back){
-  return `<div class="topbar">${back?`<button class="iconbtn" data-act="back" aria-label="Retour">${IC.back}</button>`:""}<div class="grow"><div class="t">${esc(title)}</div></div><span class="sync">${esc(S.syncMsg)}</span><button class="iconbtn" data-act="aide" aria-label="Aide">❓</button><button class="iconbtn" data-act="compte" aria-label="Mon compte">👤</button>${!["search","home","matieres"].includes(S.view)?`<button class="iconbtn" data-act="nav" data-v="search" aria-label="Rechercher">${IC.search}</button>`:""}</div>`;
+  return `<div class="topbar">${back?`<button class="iconbtn" data-act="back" aria-label="Retour">${IC.back}</button>`:""}<div class="grow"><div class="t">${esc(title)}</div></div><span class="sync" ${back&&/^Enregistr/.test(S.syncMsg)?"hidden":""}>${esc(S.syncMsg)}</span><button class="iconbtn" data-act="aide" aria-label="Aide">❓</button><button class="iconbtn" data-act="compte" aria-label="Mon compte">👤</button>${!["search","home","matieres"].includes(S.view)?`<button class="iconbtn" data-act="nav" data-v="search" aria-label="Rechercher">${IC.search}</button>`:""}</div>`;
 }
 function searchBox(id,val,ph){return `<label class="searchbar">${IC.search}<input type="search" id="${id}" value="${esc(val)}" placeholder="${esc(ph)}" autocomplete="off" enterkeyhint="search" aria-label="Rechercher"></label>`}
 function renderTabbar(){
@@ -1590,14 +1591,15 @@ function impInner(){
   return `<div class="stack" style="gap:8px">${imp.files.map(f=>`<div class="mini" style="flex-wrap:wrap"><span style="white-space:normal;overflow:visible"><strong>${esc(f.name)}</strong></span><span class="pill">${esc(f.kind.toUpperCase())}</span><span class="help" style="flex-basis:100%;margin:2px 0 0;white-space:normal;${/^Erreur|impossible|Aucun texte|trop lourd/.test(f.status)?"color:var(--late)":""}">${esc(f.status)}</span></div>`).join("")}</div>
   ${imp.busy?`<p class="help">Lecture en cours… tu peux attendre ici.</p>`:`
   ${figPages.length&&imp.purpose==="cours"?`<details class="item"><summary>Choisir les schémas originaux à garder (${figPages.filter(x=>x.p.fig).length} choisi${figPages.filter(x=>x.p.fig).length>1?"s":""})</summary><div><p class="help">Touche les pages ou diapos qui contiennent un schéma, une figure ou un tableau important : elles seront intégrées telles quelles dans la fiche, au bon endroit.</p><div class="thumbs">${figPages.map(({f,p},i)=>`<button class="thumb ${p.fig?"on":""}" data-act="impfig" data-i="${i}"><img src="${p.thumb}" alt="Page ${p.n}"><span>${f.kind==="pptx"?"Diapo":"Page"} ${p.n}${p.fig?" ✓":""}</span></button>`).join("")}</div></div></details>`:""}
-  <label class="f">Texte extrait (tu peux le corriger)<textarea id="imp-text" rows="9">${esc(imp.text)}</textarea></label>
-  <p class="help">${words(imp.text)} mots extraits.</p>
+  ${imp.purpose==="cours"&&words(imp.text)>=30?cfTitreBox():""}
+  ${X.form?.simple&&words(imp.text)>=30?`<details><summary class="help">Voir ou corriger le texte lu (${words(imp.text)} mots)</summary><textarea id="imp-text" rows="9" style="margin-top:8px">${esc(imp.text)}</textarea></details>`:`<label class="f">Texte extrait (tu peux le corriger)<textarea id="imp-text" rows="9">${esc(imp.text)}</textarea></label>
+  <p class="help">${words(imp.text)} mots extraits.</p>`}
   ${imp.purpose==="cours"&&!words(imp.text)?`<div class="callout">Le texte de ce fichier n'a pas pu être lu. Solution : ouvre ton PDF, <strong>Tout sélectionner → Copier</strong>, puis colle le texte dans la case ci-dessus, et touche un des boutons ci-dessous.</div>`:""}
   ${imp.purpose==="cours"?`<div class="stack" style="gap:8px">
       <button class="btn" data-act="cgen" ${aiOK()?"":"disabled"}>Créer la fiche, les flashcards et les QCM depuis ce support</button>${GEN_MAX>100||window.__MEDIJ_CLOUD?.isAdmin?.()?"":`<span class="help">${genLeft()} cours sur ${GEN_MAX} encore possibles aujourd'hui.</span>`}
       <button class="btn ${aiOK()?"ghost":""}" data-act="genlocalall">⚡ Tout créer sans IA (instantané, illimité)</button>
-      <button class="btn ghost" data-act="csrc">Enregistrer seulement comme cours source</button>
-      <button class="btn ghost" data-act="cprof">Ajouter aux notes du prof (sans doublon)</button>${aiOK()?"":noAI}</div>`:""}`}`;
+      ${X.form?.simple?`<details><summary class="help">Autres options</summary><div class="stack" style="gap:8px;margin-top:8px">`:""}<button class="btn ghost" data-act="csrc">Enregistrer seulement comme cours source</button>
+      <button class="btn ghost" data-act="cprof">Ajouter aux notes du prof (sans doublon)</button>${X.form?.simple?"</div></details>":""}${aiOK()?"":noAI}</div>`:""}`}`;
 }
 function impFigList(){const imp=X.imp;if(!imp)return [];return imp.files.flatMap(f=>f.pages.filter(p=>p.fig&&p.blob).map(p=>({n:p.n,blob:p.blob,unit:f.kind==="pptx"?"Diapo":"Page"})))}
 
@@ -1699,7 +1701,7 @@ async function genChapter(d,text,figs){
       for(const g of figs){if(!g.url){const r=await ASSETS.upload(g.blob,{type:g.blob.type||"image/jpeg"});g.url=r.url||("/_blob/"+r.id);g.id=r.id}}
       figTxt=`\n5. Schémas originaux disponibles. Insère CHACUN sur sa propre ligne, à l'endroit du plan où il apparaît dans le cours, avec la syntaxe {{N|légende courte}} (N = numéro de page/diapo), puis une ligne « > » qui explique en une phrase ce qu'il montre, uniquement d'après le cours : ${figs.map(g=>g.unit+" "+g.n).join(", ")}.`;
     }
-    const base=`Chapitre « ${d.name} »${d.matiere?" ("+d.matiere+")":""}, ${niveauTxt()}.`;
+    const base=`Chapitre « ${d.name} »${d.autoTitre===d.name?" (titre provisoire)":""}${d.matiere?" ("+d.matiere+")":""}, ${niveauTxt()}.`;
     const live0=getDeck(d.id);if(!live0)throw {message:"Chapitre introuvable"};
     // 0. le cours source est enregistré tout de suite : rien n'est perdu si l'IA échoue ensuite
     const prevSrc=S.src.get(live0.id)||{};
@@ -1708,13 +1710,13 @@ async function genChapter(d,text,figs){
     // 1. fiche
     jobLog("1/3 · Rédaction de la fiche (plan exact du cours)…");
     try{
-    const fp=`${base}\nRédige la FICHE SYNTHÉTIQUE de ce cours.\nRègles absolues :\n1. Respecte exactement le plan du cours : mêmes titres, sous-titres, parties et sous-parties, dans le même ordre, avec leur numérotation d'origine (même si elle est incohérente). Ne fusionne, ne déplace et ne supprime aucune rubrique, y compris Objectifs et Plan.\n2. Chaque connaissance évaluable doit apparaître (définitions, chiffres, valeurs normales, classifications, signes, mécanismes, causes, examens, traitements, listes complètes). Tu peux raccourcir les phrases, jamais supprimer une connaissance.\n3. ${COURSE_RULE} Si le cours contient une incohérence ou une coquille, garde-la et signale-la sur une ligne « > ⚠ À vérifier : … ».\n4. Format : « # » titre du chapitre, « ## » parties, « ### » et « #### » sous-parties ; « - » listes ; **gras** pour les mots-clés ; ==surligné== pour l'indispensable ; tableaux « | a | b | » quand le cours compare ; « > » pour les encadrés. Aucune autre syntaxe, pas de HTML.${figTxt}\nRéponds uniquement avec la fiche.\n\nCOURS :\n<<<\n${text}\n>>>`;
+    const fp=`${base}\nRédige la FICHE SYNTHÉTIQUE de ce cours.\nRègles absolues :\n1. Respecte exactement le plan du cours : mêmes titres, sous-titres, parties et sous-parties, dans le même ordre, avec leur numérotation d'origine (même si elle est incohérente). Ne fusionne, ne déplace et ne supprime aucune rubrique, y compris Objectifs et Plan.\n2. Chaque connaissance évaluable doit apparaître (définitions, chiffres, valeurs normales, classifications, signes, mécanismes, causes, examens, traitements, listes complètes). Tu peux raccourcir les phrases, jamais supprimer une connaissance.\n3. ${COURSE_RULE} Si le cours contient une incohérence ou une coquille, garde-la et signale-la sur une ligne « > ⚠ À vérifier : … ».\n4. Format : « # » titre du chapitre${d.autoTitre===d.name?" (le vrai titre du cours, court, tel qu'il apparaît dans le cours, sans nom de professeur, d'université ni de fichier)":""}, « ## » parties, « ### » et « #### » sous-parties ; « - » listes ; **gras** pour les mots-clés ; ==surligné== pour l'indispensable ; tableaux « | a | b | » quand le cours compare ; « > » pour les encadrés. Aucune autre syntaxe, pas de HTML.${figTxt}\nRéponds uniquement avec la fiche.\n\nCOURS :\n<<<\n${text}\n>>>`;
       let fiche="",r=await ask(fp,{modelTier:"complex",signal});fiche=r.text;let k=0;
       while(r.truncated&&k<3){k++;jobLog("La fiche est longue : suite de la rédaction…");
         r=await ask(fp+`\n\nTu as déjà rédigé le début de la fiche. Voici ses dernières lignes :\n<<<\n${fiche.slice(-3000)}\n>>>\nContinue EXACTEMENT là où elle s'arrête, sans rien répéter.`,{modelTier:"complex",signal});fiche+="\n"+r.text}
       for(const g of figs)fiche=fiche.replace(new RegExp(`\\{\\{${g.n}\\|([^}]*)\\}\\}`,"g"),(m,t)=>`![${g.unit} ${g.n} · ${t.trim()}](${g.url})`);
       fiche=fiche.replace(/\{\{\d+\|[^}]*\}\}/g,"").trim();
-      const live=getDeck(d.id);if(fiche){if((live.fiche||"").trim()&&normLine(live.fiche)!==normLine(fiche))live.ficheAvant=live.fiche;live.fiche=fiche;markDirty(live.id);res.push("fiche créée");jobLog("✓ Fiche enregistrée")}
+      const live=getDeck(d.id);if(fiche){if((live.fiche||"").trim()&&normLine(live.fiche)!==normLine(fiche))live.ficheAvant=live.fiche;live.fiche=fiche;if(live.autoTitre){const h=titreNet((/^#\s+(.{3,120})$/m.exec(fiche)||[])[1]);if(live.autoTitre===live.name&&h.length>=4&&!TI_SKIP.test(h)&&normLine(h)!==normLine(live.matiere||"")){live.name=h;sortDecks();jobLog("Titre : "+h)}delete live.autoTitre}markDirty(live.id);res.push("fiche créée");jobLog("✓ Fiche enregistrée")}
     }catch(e){if(e?.code==="cancelled")throw e;jobLog("⚠ Fiche : "+aiErr(e));const live=getDeck(d.id);if(!(live.fiche||"").trim()){const f=localFiche(text);if(f){live.fiche=f;markDirty(live.id);res.push("fiche des points clés");jobLog("ℹ️ Fiche des points clés faite sans IA (tu pourras la refaire avec l'IA plus tard).")}}}
     // 2. flashcards
     jobLog("2/3 · Flashcards (une information par carte)…");
@@ -1771,14 +1773,14 @@ function viewClasseForm(){
   <div class="panel stack"><div class="label">1 · La matière</div>
     <label class="f">Matière<input type="text" id="cf-mat" list="cf-mats" value="${esc(f.matiere)}" placeholder="ex. Sémiologie digestive"><datalist id="cf-mats">${mats.map(m=>`<option value="${esc(m)}">`).join("")}</datalist></label>
     ${mats.length?`<div class="chips">${mats.slice(0,12).map(m=>`<button class="chip" data-act="cfpick" data-m="${esc(m)}" aria-pressed="${m===f.matiere}">${esc(m)}</button>`).join("")}</div>`:""}</div>
-  <div class="panel stack"><div class="label">2 · Le chapitre</div><div id="cf-deckbox">${cfDeckBox()}</div>
-    <p class="help" style="margin:0">Laisse le titre vide : le nom du fichier sera utilisé.</p></div>
-  <div class="panel stack"><div class="label">3 · Le cours</div>
+  <div class="panel stack"><div class="label">2 · Le cours</div>
     <label class="btn soft" style="align-self:flex-start">📄 Choisir le fichier (PDF, PowerPoint, Word, photos)<input type="file" id="cf-files" multiple accept=".pdf,.pptx,.ppt,.docx,.txt,.md,image/*" hidden></label>
     <details class="item" ${X.imp?.pasted?"":""}><summary>📋 Ou copier-coller le texte du cours</summary><div class="stack" style="margin-top:8px">
       <p class="help" style="margin:0">Ouvre ton PDF, appuie longuement sur le texte → <strong>Tout sélectionner</strong> → <strong>Copier</strong>, puis colle ici.</p>
       <textarea id="cf-paste" rows="8" placeholder="Colle ici le texte de ton cours…"></textarea>
       <button class="btn small" data-act="cfpaste" style="align-self:flex-start">Utiliser ce texte</button></div></details>
+    <p class="help" style="margin:0">MédiJ trouve le titre tout seul dans ton cours.</p>
+    <div id="cf-deckbox" class="stack" style="gap:8px">${cfSimpleBox()}</div>
     <div id="imp-box">${impInner()}</div></div>
   <button class="btn ghost" data-act="ccancel" style="align-self:center">Annuler</button></div>`;
   return topbar(f.id&&X.classes.some(x=>x.id===f.id)?"Modifier le cours suivi":"Cours suivi",true)+`<div class="stack">
@@ -1814,11 +1816,39 @@ function readClasseForm(){
   if(v("cf-merge"))f.merge=v("cf-merge").checked;
   if(v("imp-text")&&X.imp)X.imp.text=v("imp-text").value;
 }
+/* titre trouvé tout seul dans le cours : la personne ne choisit que la matière */
+const TI_SKIP=/universit|facult|\bufr\b|minist[eè]re|r[ée]publique|un peuple|ann[ée]e (acad|univ)|\b20\d\d\b|licence|master|semestre|\b[lm][1-3]\b|\bs\d{1,2}\b|professeur|docteur|\b(pr|dr|mr|mme)\b\.?|enseignant|pr[ée]sent[ée]|assistant|h[ôo]pital|centre hospitalier|service d|d[ée]partement|@|www\.|https?:|^plan\b|^sommaire|^objectifs?|^introduction|^d[ée]finition|^g[ée]n[ée]ralit|^conclusion|^pr[ée]requis|^r[ée]f[ée]rences|^\[|^===|^page \d|^diapo/i;
+const TI_PETIT=new Set("à a au aux de des du d en et la le les l ou par pour sur un une dans chez avec sans son ses qui que".split(" "));
+function titreCasse(t){if(t!==t.toUpperCase()||!/[A-ZÀ-Þ]{4}/.test(t))return t;
+  const x=t.split(/(\s+|['’\-\/(),])/).map(w=>{const l=w.toLowerCase();if(TI_PETIT.has(l))return l;const v=(l.match(/[aeiouyàâéèêëîïôûù]/g)||[]).length;return /^[A-ZÀ-Þ0-9]{2,4}$/.test(w)&&v<=1?w:l}).join("");
+  return x.charAt(0).toUpperCase()+x.slice(1)}
+function titreNet(t){return titreCasse(String(t||"").replace(/[*_#=`]+/g," ").replace(/\s+/g," ").trim().replace(/^(cours|chapitre|le[çc]on|th[èe]me|item|module)\s*(n[°o]\s*)?([\dIVX]+)?\s*[:.\-–)]+\s*/i,"").replace(/^[\dIVX]+\s*[.)\-–:]\s*/,"").replace(/[\s:;,.\-–]+$/,"")).slice(0,90).trim()}
+function titreFichier(n){const t=titreNet(String(n||"").replace(/\.[a-z0-9]+$/i,"").replace(/[_\-+.]+/g," ").replace(/\(\d+\)|\b(copie|copy|final|version|v\d+|pdf|pptx?|docx?)\b/gi," "));
+  return !/[a-zà-ÿ]{4}/i.test(t)||/^(img|image|photo|scan|document|doc|sans titre|untitled|whatsapp|screenshot|capture|t[ée]l[ée]charg|download|cours|nouveau|texte coll)/i.test(t)||/[a-f0-9]{8}/i.test(t)?"":t}
+function titreAuto(text,files,mat){
+  const L=String(text||"").slice(0,6000).split("\n").map(l=>l.replace(/\s+/g," ").trim()).filter(Boolean).slice(0,45),mk=normLine(mat||"");
+  const bon=t=>t.length>=4&&t.length<=90&&/[a-zà-ÿ]{4}/i.test(t)&&!TI_SKIP.test(t)&&!TI_SKIP.test(titreNet(t))&&normLine(t)!==mk&&!/[.?!]$/.test(t)&&t.split(" ").length<=14;
+  for(const l of L){const m=/^(cours|chapitre|le[çc]on|th[èe]me|item)\s*(n[°o]\s*)?[\dIVX]*\s*[:.\-–]\s*(.{4,90})$/i.exec(l);if(m&&bon(m[3]))return titreNet(m[3])}
+  const C=[];L.slice(0,25).forEach((l,i)=>{if(!bon(l))return;const n=L[i+1]||"";
+    if(n&&bon(n)&&(l+" "+n).length<=90&&(/(\s(de|du|des|la|le|les|et|à|au|aux|en)|[:'’\-])$/i.test(l)||/^(de|du|des|d['’]|et|à|au|aux)\b/i.test(n)))l=l+" "+n;C.push(titreNet(l))});
+  const F=titreFichier((files||[]).find(x=>x.name)?.name),fk=new Set(normLine(F).split(" ").filter(w=>w.length>3));
+  const pair=C.find(c=>normLine(c).split(" ").some(w=>w.length>3&&fk.has(w)));
+  return pair||F||C.find(c=>c.length>=4)||"Cours du "+fmtDate(today())}
+function cfTitre(){const f=X.form;return (f.newName||"").trim()||titreAuto(X.imp?.text,X.imp?.files,f.matiere)}
+function cfOk(){const f=X.form;if(!f?.simple||f.deckId||f.matiere)return true;toast("Choisis d'abord la matière");const i=$("#cf-mat");if(i){i.scrollIntoView({block:"center"});i.focus()}return false}
+function cfTitreBox(){const f=X.form;if(!f?.simple||f.deckId)return "";const t=cfTitre(),sim=similarDeck(t,f.matiere);
+  return (f.titreOuvert?`<label class="f">Titre du cours<input type="text" id="cf-new" value="${esc(t)}"></label>`
+    :`<div class="row" style="justify-content:space-between;flex-wrap:nowrap"><span><span class="help">Titre trouvé</span><br><strong>${esc(t)}</strong></span><button class="btn ghost small" data-act="cftitre">Changer</button></div>`)
+    +(sim?`<div class="callout">Tu as déjà « <strong>${esc(sim.name)}</strong> » dans cette matière. <button class="btn small soft" data-act="cusesim" data-id="${sim.id}">Ajouter à ce chapitre</button></div>`:"")}
+function cfSimpleBox(){const f=X.form,d=getDeck(f.deckId);
+  if(d)return `<p style="margin:0">Le cours sera ajouté au chapitre <strong>${esc(d.name)}</strong>.</p><button class="btn ghost small" data-act="cfnouveau" style="align-self:flex-start">Créer plutôt un nouveau chapitre</button>`;
+  const n=S.decks.some(x=>!x.example&&(!f.matiere||normLine(x.matiere||"")===normLine(f.matiere)));
+  return n?`<details><summary class="help">Ajouter à un chapitre que tu as déjà</summary><label class="f" style="margin-top:8px">Chapitre<select id="cf-deck">${cfOpts()}</select></label></details>`:""}
 function ensureDeck(f){
   let d=getDeck(f.deckId);if(d){if(f.matiere&&normLine(f.matiere)!==normLine(d.matiere||"")){d.matiere=f.matiere;markDirty(d.id);sortDecks()}if(f.matiere)addMat(f.matiere);return d}
   if(f.matiere)addMat(f.matiere);
-  let name=(f.newName||"").trim();if(!name){const fn=(X.imp?.files||[]).find(x=>x.name)?.name||"";name=fn.replace(/\.[a-z0-9]+$/i,"").replace(/[_-]+/g," ").trim()}if(!name)return null;
-  d={id:uid(),periode:curPer(),name,matiere:f.matiere||"Sans matière",learnedOn:null,jDone:[],fiche:"",cards:[],qcm:[],lastScore:null,createdAt:today()};
+  let name=(f.newName||"").trim(),auto=!name&&f.simple;if(auto)name=cfTitre();if(!name){const fn=(X.imp?.files||[]).find(x=>x.name)?.name||"";name=fn.replace(/\.[a-z0-9]+$/i,"").replace(/[_-]+/g," ").trim()}if(!name)return null;
+  d={id:uid(),periode:curPer(),name,matiere:f.matiere||"Sans matière",learnedOn:null,jDone:[],fiche:"",cards:[],qcm:[],lastScore:null,createdAt:today()};if(auto)d.autoTitre=name;
   S.decks.push(d);sortDecks();markDirty(d.id);f.deckId=d.id;return d;
 }
 async function storeSupports(f){
@@ -1848,7 +1878,7 @@ function cfDeckBox(){const f=X.form,d=getDeck(f.deckId);
   return `<label class="f">Chapitre<select id="cf-deck">${cfOpts()}</select></label>
     <label class="f" id="cf-newbox" ${d?'style="display:none"':""}>Titre du nouveau cours<input type="text" id="cf-new" value="${esc(f.newName||"")}" placeholder="Titre exact du cours"></label>
     <div id="cf-sim">${cfSim()}</div><p class="help" id="cf-info">${cfInfo()}</p>`}
-function cfDeckRefresh(what){const g=id=>document.getElementById(id);if(!g("cf-deck"))return;
+function cfDeckRefresh(what){const g=id=>document.getElementById(id);if(X.form?.simple){const bx=g("cf-deckbox");if(bx)bx.innerHTML=cfSimpleBox();if(X.imp&&!X.imp.busy)impRefresh();return}if(!g("cf-deck"))return;
   if(what!=="new"){g("cf-deck").innerHTML=cfOpts()}
   const d=getDeck(X.form.deckId);g("cf-newbox").style.display=d?"none":"";if(what==="use"){g("cf-new").value=""}
   g("cf-sim").innerHTML=cfSim();g("cf-info").textContent=cfInfo()}
@@ -3772,7 +3802,7 @@ document.addEventListener("click",async e=>{
     case "matren":{const old=S.mat;matSheet("Renommer « "+old+" » en…","",async m=>{if(m===old)return;S.decks.filter(x=>x.matiere===old).forEach(x=>{x.matiere=m;markDirty(x.id)});if(X.planning?.matieres)X.planning.matieres=X.planning.matieres.filter(x=>!(x.per===curPer()&&x.n===old));await addMat(m);sortDecks();S.mat=m;render();toast("Matière renommée")});break}
     case "matdel":{const old=S.mat;if(X.planning?.matieres){X.planning.matieres=X.planning.matieres.filter(x=>!(x.per===curPer()&&x.n===old));await savePlanning()}S.view="matieres";render();toast("Matière supprimée");break}
     case "genlocal2":if(d)genLocalAll(d,b.dataset.w);break;
-    case "genlocalall":{readClasseForm();if(X.imp&&words(X.imp.text||"")<30){toast("Il n'y a pas encore de texte : colle le texte du cours dans la case");break}const dk=ensureDeck(X.form);const t=(X.imp?.text||"").trim();if(!dk||words(t)<30){toast("Choisis un chapitre et importe un cours");break}
+    case "genlocalall":{readClasseForm();if(!cfOk())break;if(X.imp&&words(X.imp.text||"")<30){toast("Il n'y a pas encore de texte : colle le texte du cours dans la case");break}const dk=ensureDeck(X.form);const t=(X.imp?.text||"").trim();if(!dk||words(t)<30){toast("Choisis un chapitre et importe un cours");break}
       const prev=S.src.get(dk.id)||{};const body={...prev,text:prev.text&&!prev.text.includes(t.slice(0,200))?prev.text+"\n\n"+t:t,origin:"importé dans le site",updatedAt:today()};S.src.set(dk.id,body);S.idx=null;if(db){try{await db.doc("sources/"+dk.id).set(body)}catch(e){}}else saveSource(dk.id,body.text);
       await genLocalAll(dk,"all");X.form=null;X.imp=null;openDeck(dk.id,"fiche");window.scrollTo(0,0);break}
     case "impgen":if(d)doImportants(d);break;
@@ -3810,32 +3840,34 @@ document.addEventListener("click",async e=>{
     case "learned":if(d)markTaskDone(today(),"learn:"+d.id,true);break;
     case "endsession":break;
     /* En classe */
-    case "cnew":X.form={id:uid(),date:today(),type:"CM",matiere:b.dataset.m?(Object.keys(groupsByMat()).find(k=>fold(k).startsWith(fold(b.dataset.m)))||b.dataset.m):"",deckId:b.dataset.deck&&getDeck(b.dataset.deck)?b.dataset.deck:"",newName:"",notes:"",comp:null,supports:[],merge:true,simple:!!b.dataset.imp};if(X.form.deckId&&!b.dataset.m)X.form.matiere=getDeck(X.form.deckId).matiere==="Sans matière"?"":getDeck(X.form.deckId).matiere;X.imp=null;S.view="classe";render();window.scrollTo(0,0);if(b.dataset.imp)setTimeout(()=>$("#cf-files")?.click(),50);break;
+    case "cnew":X.form={id:uid(),date:today(),type:"CM",matiere:b.dataset.m?(Object.keys(groupsByMat()).find(k=>fold(k).startsWith(fold(b.dataset.m)))||b.dataset.m):"",deckId:b.dataset.deck&&getDeck(b.dataset.deck)?b.dataset.deck:"",newName:"",notes:"",comp:null,supports:[],merge:true,simple:!!b.dataset.imp};if(X.form.deckId&&!b.dataset.m)X.form.matiere=getDeck(X.form.deckId).matiere==="Sans matière"?"":getDeck(X.form.deckId).matiere;X.imp=null;S.view="classe";render();window.scrollTo(0,0);if(b.dataset.imp&&X.form.matiere)setTimeout(()=>$("#cf-files")?.click(),50);break;
     case "cedit":{const x=X.classes.find(y=>y.id===b.dataset.id);if(x){X.form={...clone(x),newName:"",merge:false};X.imp=null;render();window.scrollTo(0,0)}break}
     case "ccancel":{const back=X.form?.simple;X.form=null;X.imp=null;if(back)S.view=S.mat&&groupsByMat()[S.mat]?"matiere":"matieres";render();window.scrollTo(0,0);break}
     case "cfpaste":{readClasseForm();const t=($("#cf-paste")?.value||"").replace(/\r/g,"").trim();if(words(t)<30){toast("Colle d'abord le texte du cours (au moins quelques lignes)");break}
       const prev=X.imp&&X.imp.purpose==="cours"?X.imp:{purpose:"cours",files:[],text:"",busy:false};X.imp=prev;
       prev.files.push({name:"Texte collé",kind:"text",size:t.length,status:words(t)+" mots collés",pages:[],text:t});prev.pasted=true;
       prev.text=prev.files.filter(f=>f.text).map(f=>(prev.files.length>1?"=== "+f.name+" ===\n":"")+f.text).join("\n\n");
-      if(!X.form.newName&&!X.form.deckId){const first=t.split("\n").map(x=>x.trim()).find(x=>x.length>3&&x.length<80);if(first){X.form.newName=first.replace(/^[#*\d.)\s-]+/,"").slice(0,70);const i=$("#cf-new");if(i)i.value=X.form.newName}}
+      if(!X.form.simple&&!X.form.newName&&!X.form.deckId){const first=t.split("\n").map(x=>x.trim()).find(x=>x.length>3&&x.length<80);if(first){X.form.newName=first.replace(/^[#*\d.)\s-]+/,"").slice(0,70);const i=$("#cf-new");if(i)i.value=X.form.newName}}
       $("#cf-paste").value="";impRefresh();toast("Texte ajouté : choisis maintenant de créer avec ou sans IA");setTimeout(()=>document.getElementById("imp-box")?.scrollIntoView({behavior:"smooth",block:"start"}),100);break}
     case "cfpick":{readClasseForm();X.form.matiere=b.dataset.m;const i=$("#cf-mat");if(i)i.value=b.dataset.m;document.querySelectorAll('[data-act="cfpick"]').forEach(x=>x.setAttribute("aria-pressed",x.dataset.m===b.dataset.m));cfDeckRefresh("mat");break}
     case "csave":saveClasse();break;
     case "cdel":confirmSheet("Supprimer ce cours suivi ?","Supprimer",async()=>{const id=X.form.id;X.classes=X.classes.filter(x=>x.id!==id);await delDoc("classes/"+id);X.form=null;render()});break;
     case "ccomp":readClasseForm();X.form.comp=+b.dataset.n;render();break;
+    case "cftitre":readClasseForm();X.form.titreOuvert=true;impRefresh();$("#cf-new")?.focus();break;
+    case "cfnouveau":readClasseForm();X.form.deckId="";cfDeckRefresh("deck");break;
     case "cusesim":readClasseForm();X.form.deckId=b.dataset.id;X.form.newName="";cfDeckRefresh("use");break;
     case "csupdel":readClasseForm();X.form.supports.splice(+b.dataset.i,1);render();break;
     case "cfmat":X.cf.mat=b.dataset.m;render();break;
     case "cfst":X.cf.st=b.dataset.s;render();break;
     case "impfig":{readClasseForm();const all=X.imp.files.flatMap(f=>f.pages.filter(p=>p.thumb));const p=all[+b.dataset.i];if(p){p.fig=!p.fig;const el=document.getElementById("imp-box");if(el){el.innerHTML=impInner();const det=el.querySelector("details");if(det)det.open=true}}break}
-    case "cgen":{readClasseForm();if(X.imp&&words(X.imp.text||"")<30){toast("Il n'y a pas encore de texte : colle le texte du cours dans la case");break}const f=X.form;const dk=ensureDeck(f);if(!dk){toast("Choisis un chapitre ou donne un titre au nouveau cours");break}
+    case "cgen":{readClasseForm();if(!cfOk())break;if(X.imp&&words(X.imp.text||"")<30){toast("Il n'y a pas encore de texte : colle le texte du cours dans la case");break}const f=X.form;const dk=ensureDeck(f);if(!dk){toast("Choisis un chapitre ou donne un titre au nouveau cours");break}
       const text=(X.imp?.text||"").trim();if(words(text)<30){toast("Texte trop court pour créer une fiche");break}
       const go=()=>genChapter(dk,text,impFigList()).then(()=>{X.form=null;X.imp=null;openDeck(dk.id,"fiche");window.scrollTo(0,0)});
       if((dk.fiche||"").trim())confirmSheet2(`« ${dk.name} » a déjà une fiche. La remplacer par une nouvelle fiche faite depuis ce support ? (L'ancienne est gardée en copie ; les flashcards et QCM existants et leur progression sont conservés, les nouveaux s'ajoutent sans doublon.)`,"Oui, générer",go);else go();
       break}
-    case "csrc":{readClasseForm();if(X.imp&&words(X.imp.text||"")<30){toast("Il n'y a pas encore de texte : colle le texte du cours dans la case");break}const dk=ensureDeck(X.form);if(!dk){toast("Choisis un chapitre");break}const prev=S.src.get(dk.id)?.text||"";const t=(X.imp?.text||"").trim();if(prev.includes(t.slice(0,300))){toast("Ce texte est déjà dans le cours source");break}
+    case "csrc":{readClasseForm();if(!cfOk())break;if(X.imp&&words(X.imp.text||"")<30){toast("Il n'y a pas encore de texte : colle le texte du cours dans la case");break}const dk=ensureDeck(X.form);if(!dk){toast("Choisis un chapitre");break}const prev=S.src.get(dk.id)?.text||"";const t=(X.imp?.text||"").trim();if(prev.includes(t.slice(0,300))){toast("Ce texte est déjà dans le cours source");break}
       await saveSource(dk.id,prev?prev+"\n\n"+t:t);toast("Cours source enregistré");render();break}
-    case "cprof":{readClasseForm();const dk=ensureDeck(X.form);if(!dk){toast("Choisis un chapitre");break}const m=mergeNotes(dk.profNotes,X.imp?.text||"");dk.profNotes=m.text;markDirty(dk.id);toast(`${m.added} ligne(s) ajoutée(s) · ${m.skipped} doublon(s) ignoré(s)`);break}
+    case "cprof":{readClasseForm();if(!cfOk())break;const dk=ensureDeck(X.form);if(!dk){toast("Choisis un chapitre");break}const m=mergeNotes(dk.profNotes,X.imp?.text||"");dk.profNotes=m.text;markDirty(dk.id);toast(`${m.added} ligne(s) ajoutée(s) · ${m.skipped} doublon(s) ignoré(s)`);break}
     case "jobstop":X.job?.ctl.abort();break;
     case "jobclose":X.job=null;jobRender();break;
     /* Comprendre / mémoriser */
@@ -3928,7 +3960,7 @@ document.addEventListener("change",e=>{
   if(t.id==="au-rate"){AU_PREF.rate=+t.value;auPrefSave();if(X.au?.playing){auPause();auPlay()}return}
   if(t.id==="au-voice"){AU_PREF.voice=t.value;auPrefSave();if(X.au?.playing){auPause();auPlay()}return}
   if(t.id==="cf-files"&&t.files?.length){readClasseForm();const fs=[...t.files];readFiles(fs,"cours");render()}
-  else if(t.id==="cf-deck"||t.id==="cf-mat"||t.id==="cf-new"){readClasseForm();if(t.id==="cf-mat"&&X.form.deckId&&normLine(getDeck(X.form.deckId)?.matiere||"")!==normLine(X.form.matiere))X.form.deckId="";cfDeckRefresh(t.id==="cf-new"?"new":t.id==="cf-deck"?"deck":"mat")}
+  else if(t.id==="cf-deck"||t.id==="cf-mat"||t.id==="cf-new"){readClasseForm();if(t.id==="cf-new"&&X.form.simple)return;if(t.id==="cf-mat"&&X.form.deckId&&normLine(getDeck(X.form.deckId)?.matiere||"")!==normLine(X.form.matiere))X.form.deckId="";cfDeckRefresh(t.id==="cf-new"?"new":t.id==="cf-deck"?"deck":"mat")}
   else if(t.dataset&&t.dataset.jdate){const dk=getDeck(t.dataset.jdate);if(dk&&t.value){dk.learnedOn=t.value;markDirty(dk.id);toast("Date de J0 modifiée");render()}}
   else if(t.id==="ch-mat"){X.ai.chm=t.value;render()}
   else if(t.id==="as-mat"){X.chat.mat=t.value;X.chat.deck="";chatSave();render()}
