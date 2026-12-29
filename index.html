@@ -14,14 +14,14 @@
 <link rel="icon" href="icon-192.png?v=2">
 <script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="medij-cloud.js?v=20261229213000"></script>
+<script src="medij-cloud.js?v=20261229220000"></script>
 <script src="data.js"></script>
-<script>(function(){try{var l=localStorage,f=l.getItem("medij-filiere")||"",p=l.getItem("medij-per")||"",u=(l.getItem("medij-univ")||"").toLowerCase();
-if(f==="Médecine"&&/^L3/.test(p)&&/iba der|uidt|ufr sant[eé]|thi[eè]s/.test(u))document.write('<script src="classe-l3.js"><\/script>')}catch(e){}})()</script>
+<script>window.__isClasse=function(){try{var l=localStorage,f=l.getItem("medij-filiere")||"",p=l.getItem("medij-per")||"",u=(l.getItem("medij-univ")||"").toLowerCase();return f==="Médecine"&&/^L3/.test(p)&&/iba der|uidt|ufr sant[eé]|thi[eè]s/.test(u)}catch(e){return false}};
+if(window.__isClasse())document.write('<script src="classe-l3.js"><\/script>')</script>
 <script src="static-db.js"></script>
 <script src="medij-defi.js" defer></script>
-<script src="medij-tuto.js?v=20261229213000" defer></script>
-<script>window.__BUILD="20261229213000";(function(){var busy=false;function chk(){if(busy||!navigator.onLine)return;busy=true;fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j&&j.v&&j.v!==window.__BUILD){var k="rev-upd-"+j.v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}var p=[];if(window.caches)p.push(caches.keys().then(function(ks){return Promise.all(ks.map(function(x){return caches.delete(x)}))}));if(navigator.serviceWorker)p.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.update()}))}));Promise.all(p).catch(function(){}).then(function(){location.reload()})}}).catch(function(){}).then(function(){busy=false})}addEventListener("load",chk);document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
+<script src="medij-tuto.js?v=20261229220000" defer></script>
+<script>window.__BUILD="20261229220000";(function(){var busy=false;function chk(){if(busy||!navigator.onLine)return;busy=true;fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j&&j.v&&j.v!==window.__BUILD){var k="rev-upd-"+j.v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}var p=[];if(window.caches)p.push(caches.keys().then(function(ks){return Promise.all(ks.map(function(x){return caches.delete(x)}))}));if(navigator.serviceWorker)p.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.update()}))}));Promise.all(p).catch(function(){}).then(function(){location.reload()})}}).catch(function(){}).then(function(){busy=false})}addEventListener("load",chk);document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
 <title>MédiJ</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1552,11 +1552,11 @@ function onboard(){const o=$("#overlay");if(!o)return;
   <button class="btn" data-act="obgo">C'est parti</button></div></div>`}
 /* prénom, filière, année : demandés une seule fois, et seulement après avoir lu le compte */
 function startOnboard(){if(!window.__STATIC||!window.__ONBOARD)return;
-  if(prenom()&&filiere()&&univ()){window.__seedPlanning&&window.__seedPlanning({});return}
+  if(prenom()&&filiere()&&univ()){window.__seedPlanning&&window.__seedPlanning({});try{if(window.__isClasse()&&!window.__CLASSE&&!sessionStorage.getItem("mj-cl")){sessionStorage.setItem("mj-cl","1");location.reload()}}catch(e){}return}
   if(prenom()&&filiere()){window.__seedPlanning&&window.__seedPlanning({});onboardUniv();return}
   onboard()}
 function onboardUniv(){const o=$("#overlay");if(!o)return;
-  o.innerHTML=`<div class="sheet"><div class="box"><h3>Une dernière chose 🎓</h3><p class="help">Indique ton université pour continuer. Elle sert à te proposer les bons cours.</p>${univFld("ou-univ","")}<button class="btn" data-act="univgo">Continuer</button></div></div>`}
+  o.innerHTML=`<div class="sheet"><div class="box"><h3>Une dernière chose 🎓</h3><p class="help">Indique ton université et ton niveau pour continuer. Ils servent à te proposer les bons cours.</p>${univFld("ou-univ","")}<label class="f">Ton année d'études<select id="ou-year"><option value="">Choisis…</option>${[1,2,3,4,5,6,7].map(y=>`<option value="${y}"${(/^L(\d)/.exec(curPer())||[])[1]==y?" selected":""}>${y===1?"1re":y+"e"} année (${y<=3?"L"+y:y<=5?"M"+(y-3):"D"+(y-5)})</option>`).join("")}</select></label><label class="f">Ton semestre<select id="ou-sem"><option value="1">1er semestre de l'année</option><option value="2">2e semestre de l'année</option></select></label><button class="btn" data-act="univgo">Continuer</button></div></div>`}
 {const c=window.__MEDIJ_CLOUD;if(c&&c.sb&&c.whenSynced)c.whenSynced.then(()=>setTimeout(()=>{startOnboard();if(S.view==="home")render()},300));else setTimeout(startOnboard,900)}
 
 function themePref(){try{return localStorage.getItem("medij-theme")||"light"}catch(e){return "light"}}
@@ -3841,7 +3841,7 @@ document.addEventListener("click",async e=>{
       try{localStorage.setItem("medij-prenom",v);localStorage.setItem("medij-per",per);localStorage.setItem("medij-filiere",fil);localStorage.setItem("medij-univ",uv)}catch(e){}
       const o={};["edt","prieres","coran","batch"].forEach(k=>o[k]=!!$("#ob-"+k)?.checked);o.perso=!!$("#ob-perso")?.checked;
       window.__seedPlanning&&window.__seedPlanning(o);location.reload();break}
-    case "univgo":{const uv=($("#ou-univ")?.value||"").trim();if(uv.length<3){toast("Écris ton université");break}try{localStorage.setItem("medij-univ",uv)}catch(e){}location.reload();break}
+    case "univgo":{const uv=($("#ou-univ")?.value||"").trim();if(uv.length<3){toast("Écris ton université");break}const yr=+($("#ou-year")?.value||0);if(!yr){toast("Choisis ton année d'études");break}const sm=(yr-1)*2+(+($("#ou-sem")?.value||1)),per=(yr<=3?"L"+yr:yr<=5?"M"+(yr-3):"D"+(yr-5))+" · S"+sm;try{localStorage.setItem("medij-univ",uv);localStorage.setItem("medij-per",per)}catch(e){}location.reload();break}
     case "simple":if(d)doSimple(d);break;
     case "schgen":if(d)doSchemas(d,"");break;
     case "schone":if(d){const v=($("#sch-in-"+d.id)?.value||"").trim();if(!v){toast("Écris le sujet du schéma");break}doSchemas(d,v)}break;
