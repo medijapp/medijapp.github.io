@@ -221,7 +221,7 @@
     o.querySelector("#mjc-now").onclick = async function () { this.disabled = true; try { var ch = await pull(); if (ch) { location.reload(); return; } await push(); } catch (e) { lastErr = e.message; } close(); };
     o.querySelector("#mjc-out").onclick = async function () {
       if (meta().dirty) await push();
-      await sb.auth.signOut(); clearLocal(); setMeta({}); location.reload();
+      await cloud.push.couper(); await sb.auth.signOut(); clearLocal(); setMeta({}); location.reload();
     };
     o.querySelector("#mjc-x").onclick = close;
   }
@@ -238,7 +238,7 @@
     o.style.background = "rgba(74,26,44,.92)";
     var chk = o.querySelector("#mjc-chk");
     if (chk) chk.onclick = async function () { this.disabled = true; var st2 = await access(); if (st2 === "accepte") location.reload(); else { this.disabled = false; msg(o, "Pas encore validé. Réessaie un peu plus tard."); } };
-    o.querySelector("#mjc-out").onclick = async function () { await sb.auth.signOut(); clearLocal(); setMeta({}); location.reload(); };
+    o.querySelector("#mjc-out").onclick = async function () { await cloud.push.couper(); await sb.auth.signOut(); clearLocal(); setMeta({}); location.reload(); };
   }
   async function access() {
     try { var r = await sb.from("medij_access").select("statut,expire_le,pro").eq("user_id", user.id).maybeSingle(); if (r.error) throw r.error;
@@ -380,6 +380,48 @@
   cloud.report = report;
   window.addEventListener("error", function (e) { if (!e || !e.message) return; report(e.message, (e.filename || "").split("/").pop() + ":" + (e.lineno || "?")); });
   window.addEventListener("unhandledrejection", function (e) { var r = e && e.reason; var m = r && (r.message || (typeof r === "string" ? r : "")); if (m) report(m, "promesse"); });
+
+  /* ---------- Notifications, même appli fermée ---------- */
+  var PUSHK = "medijsync-push"; /* hors préfixe medij- : propre à chaque appareil */
+  function pushConf() { try { return JSON.parse(ls.getItem(PUSHK) || "{}") || {}; } catch (e) { return {}; } }
+  async function pushFn(body) {
+    var r = await sb.functions.invoke("medij-push", { body: body });
+    if (r.error) { var t = ""; try { t = (await r.error.context.json()).erreur; } catch (e) {} throw new Error(t || "Service de notifications injoignable. Vérifie ta connexion internet."); }
+    return r.data;
+  }
+  function b64u(t) { var p = t.replace(/-/g, "+").replace(/_/g, "/"); p += "===".slice((p.length + 3) % 4); return Uint8Array.from(atob(p), function (c) { return c.charCodeAt(0); }); }
+  async function pushSave(sub, heure, rappel) {
+    var j = sub.toJSON(), tz = "Africa/Dakar"; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || tz; } catch (e) {}
+    var r = await sb.rpc("medij_push_enregistrer", { p_endpoint: sub.endpoint, p_p256dh: j.keys.p256dh, p_auth: j.keys.auth, p_heure: heure, p_tz: tz, p_rappel: rappel });
+    if (r.error) throw new Error("Enregistrement impossible : " + r.error.message);
+    rawSet.call(ls, PUSHK, JSON.stringify({ on: true, uid: user.id, heure: heure, rappel: rappel, vu: true }));
+  }
+  function swReady() { return Promise.race([navigator.serviceWorker.ready, new Promise(function (_, ko) { setTimeout(function () { ko(new Error("MédiJ n'est pas encore prête : recharge la page, puis réessaie.")); }, 12000); })]); }
+  cloud.push = {
+    possible: function () { return !!(sb && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window); },
+    iosAInstaller: function () { return /iPhone|iPad|iPod/i.test(navigator.userAgent) && !("PushManager" in window); },
+    conf: function () { var c = pushConf(); if (!user || c.uid !== user.id || !("Notification" in window) || Notification.permission !== "granted") c.on = false; return c; },
+    plusTard: function () { var c = pushConf(); c.vu = true; rawSet.call(ls, PUSHK, JSON.stringify(c)); },
+    activer: async function (heure, rappel) {
+      if (!user || !allowed) throw new Error("Connecte-toi d'abord à ton compte.");
+      if (await Notification.requestPermission() !== "granted") throw new Error("Notifications refusées : autorise MédiJ dans les réglages de ton téléphone ou du navigateur.");
+      var reg = await swReady(), cle = b64u((await pushFn({ action: "cle" })).cle);
+      var sub = await reg.pushManager.getSubscription();
+      if (sub) { var k = new Uint8Array(sub.options.applicationServerKey || 0); if (k.length !== cle.length || k.some(function (v, i) { return v !== cle[i]; })) { await sub.unsubscribe(); sub = null; } }
+      if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: cle });
+      await pushSave(sub, heure, rappel);
+    },
+    tester: async function () {
+      var sub = await (await swReady()).pushManager.getSubscription(); if (!sub) throw new Error("Active d'abord les notifications.");
+      if (!(await pushFn({ action: "test", endpoint: sub.endpoint })).envoyes) throw new Error("L'envoi n'a pas marché : désactive puis réactive les notifications.");
+    },
+    couper: async function () {
+      var c = pushConf(); if (!c.on) return;
+      try { var reg = await navigator.serviceWorker.getRegistration(), sub = reg && await reg.pushManager.getSubscription();
+        if (sub) { await sb.from("medij_push").delete().eq("endpoint", sub.endpoint); await sub.unsubscribe(); } } catch (e) {}
+      rawSet.call(ls, PUSHK, JSON.stringify({ vu: true, heure: c.heure, rappel: c.rappel }));
+    }
+  };
 
   /* ---------- démarrage ---------- */
   if (!window.supabase || !window.supabase.createClient) { cloud.ready = Promise.resolve(); return; }

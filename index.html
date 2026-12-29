@@ -14,12 +14,12 @@
 <link rel="icon" href="icon-192.png">
 <script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="medij-cloud.js?v=20261229150000"></script>
+<script src="medij-cloud.js?v=20261229160000"></script>
 <script src="data.js"></script>
 <script src="static-db.js"></script>
 <script src="medij-defi.js" defer></script>
-<script src="medij-tuto.js?v=20261229150000" defer></script>
-<script>window.__BUILD="20261229150000";(function(){var busy=false;function chk(){if(busy||!navigator.onLine)return;busy=true;fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j&&j.v&&j.v!==window.__BUILD){var k="rev-upd-"+j.v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}var p=[];if(window.caches)p.push(caches.keys().then(function(ks){return Promise.all(ks.map(function(x){return caches.delete(x)}))}));if(navigator.serviceWorker)p.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.update()}))}));Promise.all(p).catch(function(){}).then(function(){location.reload()})}}).catch(function(){}).then(function(){busy=false})}addEventListener("load",chk);document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
+<script src="medij-tuto.js?v=20261229160000" defer></script>
+<script>window.__BUILD="20261229160000";(function(){var busy=false;function chk(){if(busy||!navigator.onLine)return;busy=true;fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j&&j.v&&j.v!==window.__BUILD){var k="rev-upd-"+j.v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}var p=[];if(window.caches)p.push(caches.keys().then(function(ks){return Promise.all(ks.map(function(x){return caches.delete(x)}))}));if(navigator.serviceWorker)p.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.update()}))}));Promise.all(p).catch(function(){}).then(function(){location.reload()})}}).catch(function(){}).then(function(){busy=false})}addEventListener("load",chk);document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
 <title>MédiJ</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1473,7 +1473,7 @@ function onboard(){const o=$("#overlay");if(!o)return;
 function startOnboard(){if(!window.__STATIC||!window.__ONBOARD)return;
   if(prenom()&&filiere()){window.__seedPlanning&&window.__seedPlanning({});return}
   onboard()}
-{const c=window.__MEDIJ_CLOUD;if(c&&c.sb&&c.whenSynced)c.whenSynced.then(()=>setTimeout(startOnboard,300));else setTimeout(startOnboard,900)}
+{const c=window.__MEDIJ_CLOUD;if(c&&c.sb&&c.whenSynced)c.whenSynced.then(()=>setTimeout(()=>{startOnboard();if(S.view==="home")render()},300));else setTimeout(startOnboard,900)}
 
 function themePref(){try{return localStorage.getItem("medij-theme")||"light"}catch(e){return "light"}}
 function curTheme(){const p=themePref();return p==="auto"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):p}
@@ -2442,7 +2442,7 @@ function viewHome(){
       <div class="stat"><b>${cardsDue}</b><span>cartes à revoir</span></div>
       <div class="stat"><b>${semPct}%</b><span>${esc(curPer())}</span></div>
     </div></div>
-  ${quickHome()}
+  ${quickHome()}${pushHome()}
   ${searchBox("hq","","Chercher un chapitre, une notion…")}
   ${X.chrono?`<button class="mini" data-act="nav" data-v="timer" style="margin-bottom:14px;border-color:var(--scrub)"><span><strong>Séance en cours</strong> · ${esc(X.chrono.act?X.chrono.act.title:getDeck(X.chrono.deckId)?.name||"")}</span><span class="pill">${X.chrono.running?"en cours":"en pause"}</span></button>`:""}
   ${calHome(t)}${avHome()}${loadLine(t)}${auHome(t)}<div class="section"><div class="row" style="justify-content:space-between"><h2>Ma journée</h2><span class="row" style="gap:6px;flex-wrap:nowrap"><button class="iconbtn" data-act="themetog" aria-label="Changer de thème">${curTheme()==="dark"?"☀️":"🌙"}</button><button class="iconbtn" data-act="ntopen" aria-label="Rappels">🔔</button><button class="btn ghost small" data-act="nav" data-v="plan">Planning</button></span></div>
@@ -2817,15 +2817,30 @@ function icsDownload(scope){
   try{if(navigator.canShare&&navigator.canShare({files:[new File([blob],name,{type:"text/calendar"})]})&&/iPhone|iPad|Android/i.test(navigator.userAgent)){navigator.share({files:[new File([blob],name,{type:"text/calendar"})],title:"Rappels MédiJ"}).catch(()=>{});return}}catch(e){}
   const u=URL.createObjectURL(blob),a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(u);a.remove()},4000);
   toast(n+" rappel"+(n>1?"s":"")+" prêt"+(n>1?"s":""))}
+/* notifications envoyées par le serveur : elles arrivent même quand MédiJ est fermée */
+function pushPanel(){const P=window.__MEDIJ_CLOUD?.push;if(!P)return "";
+  if(!P.possible())return `<div class="callout">${P.iosAInstaller()?"Sur iPhone et iPad, installe d'abord MédiJ : dans Safari, touche <strong>Partager</strong>, puis <strong>Sur l'écran d'accueil</strong>. Ouvre ensuite MédiJ depuis cette icône et reviens ici.":"Ce navigateur ne permet pas les notifications. Ouvre MédiJ dans Chrome."}</div>`;
+  const c=P.conf(),h=c.heure!=null?+c.heure:18;
+  return `<div class="panel stack" style="padding:12px"><p class="help" style="margin:0">Même quand MédiJ est fermée : tes révisions du jour, la fin de ton abonnement et les nouveautés.</p>
+    <label class="step"><input type="checkbox" id="pu-rap" ${c.rappel!==false?"checked":""}><span>Me rappeler mes révisions chaque jour</span></label>
+    <label class="f">À quelle heure ?<select id="pu-h">${[...Array(24)].map((_,i)=>`<option value="${i}" ${i===h?"selected":""}>${i} h</option>`).join("")}</select></label>
+    <button class="btn" data-act="puon">${c.on?"Enregistrer":"Activer les notifications"}</button>
+    ${c.on?`<div class="row"><button class="btn soft small" data-act="putest">Envoyer un essai</button><button class="btn ghost small" data-act="puoff">Désactiver</button></div>`:""}
+    <p class="help" id="pu-msg" role="status" style="margin:0">${c.on?"Activées sur cet appareil. Le rappel n'est envoyé que s'il te reste quelque chose à réviser.":""}</p></div>`}
+function pushHome(){const P=window.__MEDIJ_CLOUD?.push;if(!P||!window.__MEDIJ_CLOUD.allowed?.())return "";const c=P.conf();
+  if(c.on||c.vu||!(P.possible()||P.iosAInstaller()))return "";
+  return `<div class="panel stack" style="margin-bottom:14px"><span><strong>🔔 Un rappel pour réviser ?</strong> MédiJ peut te prévenir chaque jour, à l'heure que tu choisis.</span><div class="row"><button class="btn small" data-act="ntopen">Choisir mon heure</button><button class="btn ghost small" data-act="puvu">Non merci</button></div></div>`}
+async function pushDo(b,fn,ok){const m=t=>{const e=$("#pu-msg");if(e)e.textContent=t};b.disabled=true;m("Un instant…");
+  try{await fn(window.__MEDIJ_CLOUD.push);if(ok.re){render();notifSheet()}m(ok.t)}catch(e){m(e.message||"Ça n'a pas marché, réessaie.")}b.disabled=false}
 function notifSheet(){
   const o=$("#overlay"),al=NT.alarm!=null?+NT.alarm:5,can="Notification" in window,perm=can?Notification.permission:"denied";
-  o.innerHTML=`<div class="sheet" data-act="ntclose"><div class="box"><h3>🔔 Rappels de mes tâches</h3>
+  o.innerHTML=`<div class="sheet" data-act="ntclose"><div class="box"><h3>🔔 Notifications</h3>
+    ${pushPanel()}
+    <h3 style="margin-top:10px">Rappel avant chaque tâche du planning</h3>
     <p class="help">Le plus fiable : ajouter ton programme à l'app <strong>Calendrier</strong> de ton téléphone. Elle te prévient pour chaque tâche (cours, révision), même quand l'application est fermée.</p>
     <label class="f">Me prévenir<select id="nt-alarm">${[[0,"à l'heure exacte"],[5,"5 min avant"],[10,"10 min avant"],[15,"15 min avant"],[30,"30 min avant"]].map(([v,l])=>`<option value="${v}" ${v===al?"selected":""}>${l}</option>`).join("")}</select></label>
     ${window.__STATIC?`<div class="row"><button class="btn" data-act="icsgo" data-s="week">Ajouter les 7 prochains jours</button><button class="btn soft" data-act="icsgo" data-s="day">Seulement ce jour</button></div>`:`<div class="callout">Cette version ne peut pas créer de fichier calendrier. Ouvre ton application <strong>MédiJ</strong> installée sur ton téléphone, puis 🔔 Rappels : tout ton planning y est.</div>`}
     <p class="help">Sur iPhone/iPad : ouvre le fichier puis touche « Tout ajouter ». Refais-le chaque lundi (ou après un gros changement du planning) ; si tu le refais pour les mêmes jours, supprime d'abord l'ancien calendrier « MédiJ » pour éviter les doublons.</p>
-    ${can?`<div class="panel stack" style="padding:12px"><strong>Notifications de l'application</strong><p class="help" style="margin:0">Quand l'application est ouverte (ou installée sur l'écran d'accueil d'un iPhone récent), elle t'envoie aussi une notification au début de chaque tâche.</p>
-      ${perm==="granted"?`<label class="step"><input type="checkbox" id="nt-on" ${NT.on!==false?"checked":""}><span>Activées</span></label>`:perm==="denied"?`<p class="help" style="margin:0">Notifications bloquées : autorise-les dans les réglages du navigateur.</p>`:`<button class="btn soft small" data-act="ntperm" style="align-self:flex-start">Autoriser les notifications</button>`}</div>`:""}
     <button class="btn ghost" data-act="ntclose">Fermer</button></div></div>`}
 let ntLast="";
 function ntTick(){
@@ -3770,6 +3785,10 @@ document.addEventListener("click",async e=>{
     case "themeset":try{localStorage.setItem("medij-theme",b.dataset.t)}catch(e){}window.__applyTheme&&window.__applyTheme();render();break;
     case "themetog":try{localStorage.setItem("medij-theme",curTheme()==="dark"?"light":"dark")}catch(e){}window.__applyTheme&&window.__applyTheme();render();break;
     case "ntopen":notifSheet();break;
+    case "puon":{const h=+$("#pu-h").value,rp=$("#pu-rap").checked;await pushDo(b,P=>P.activer(h,rp),{re:1,t:rp?`C'est activé : rappel chaque jour vers ${h} h.`:"C'est activé, sans rappel quotidien."});break}
+    case "putest":await pushDo(b,P=>P.tester(),{t:"Essai envoyé : il arrive dans quelques secondes."});break;
+    case "puoff":await pushDo(b,P=>P.couper(),{re:1,t:"Notifications désactivées sur cet appareil."});break;
+    case "puvu":window.__MEDIJ_CLOUD?.push?.plusTard();render();break;
     case "ntclose":if(e.target===b||b.tagName==="BUTTON")$("#overlay").innerHTML="";break;
     case "icsgo":{const v=$("#nt-alarm");if(v){NT.alarm=+v.value;ntSave()}icsDownload(b.dataset.s);break}
     case "ntperm":{try{const r=await Notification.requestPermission();if(r==="granted"){NT.on=true;ntSave();toast("Notifications activées");ntTick()}}catch(e){}notifSheet();break}
