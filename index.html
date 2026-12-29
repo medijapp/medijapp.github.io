@@ -14,12 +14,12 @@
 <link rel="icon" href="icon-192.png">
 <script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))</script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="medij-cloud.js"></script>
+<script src="medij-cloud.js?v=20261229143000"></script>
 <script src="data.js"></script>
 <script src="static-db.js"></script>
 <script src="medij-defi.js" defer></script>
 <script src="medij-tuto.js" defer></script>
-<script>window.__BUILD="20261221150000";(function(){var busy=false;function chk(){if(busy||!navigator.onLine)return;busy=true;fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j&&j.v&&j.v!==window.__BUILD){var k="rev-upd-"+j.v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}var p=[];if(window.caches)p.push(caches.keys().then(function(ks){return Promise.all(ks.map(function(x){return caches.delete(x)}))}));if(navigator.serviceWorker)p.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.update()}))}));Promise.all(p).catch(function(){}).then(function(){location.reload()})}}).catch(function(){}).then(function(){busy=false})}addEventListener("load",chk);document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
+<script>window.__BUILD="20261229143000";(function(){var busy=false;function chk(){if(busy||!navigator.onLine)return;busy=true;fetch("version.json?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.json()}).then(function(j){if(j&&j.v&&j.v!==window.__BUILD){var k="rev-upd-"+j.v;try{if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,"1")}catch(e){}var p=[];if(window.caches)p.push(caches.keys().then(function(ks){return Promise.all(ks.map(function(x){return caches.delete(x)}))}));if(navigator.serviceWorker)p.push(navigator.serviceWorker.getRegistrations().then(function(rs){return Promise.all(rs.map(function(r){return r.update()}))}));Promise.all(p).catch(function(){}).then(function(){location.reload()})}}).catch(function(){}).then(function(){busy=false})}addEventListener("load",chk);document.addEventListener("visibilitychange",function(){if(!document.hidden)chk()})})();</script>
 <title>MédiJ</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1461,7 +1461,11 @@ function onboard(){const o=$("#overlay");if(!o)return;
   <label class="f">Ton année d'études<select id="ob-year"><option value="">Choisis…</option>${[1,2,3,4,5,6,7].map(y=>`<option value="${y}">${y===1?"1re":y+"e"} année (${y<=3?"L"+y:y<=5?"M"+(y-3):"D"+(y-5)})</option>`).join("")}</select></label>
   <label class="f">Ton semestre<select id="ob-sem"><option value="1">1er semestre de l'année</option><option value="2">2e semestre de l'année</option></select></label>
   <button class="btn" data-act="obgo">C'est parti</button></div></div>`}
-if(window.__STATIC&&window.__ONBOARD)setTimeout(onboard,900);
+/* prénom, filière, année : demandés une seule fois, et seulement après avoir lu le compte */
+function startOnboard(){if(!window.__STATIC||!window.__ONBOARD)return;
+  if(prenom()&&filiere()){window.__seedPlanning&&window.__seedPlanning({});return}
+  onboard()}
+{const c=window.__MEDIJ_CLOUD;if(c&&c.sb&&c.whenSynced)c.whenSynced.then(()=>setTimeout(startOnboard,300));else setTimeout(startOnboard,900)}
 
 function themePref(){try{return localStorage.getItem("medij-theme")||"light"}catch(e){return "light"}}
 function curTheme(){const p=themePref();return p==="auto"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):p}

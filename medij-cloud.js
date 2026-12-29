@@ -63,9 +63,27 @@
     if (window.__reloadStaticDB) window.__reloadStaticDB();
     return true;
   }
+  /* synced : le compte a été lu avec succès. Avant cela on n'envoie JAMAIS rien,
+     sinon un appareil neuf (vide) écraserait les cours du compte. */
+  var synced = false, syncing = false, readyOk;
+  cloud.whenSynced = new Promise(function (ok) { readyOk = ok; });
+  function nDecks(d) { var p = obj(d && d[PK]); return p && p.decks ? Object.keys(p.decks).length : 0; }
+  function nDeleted(d) { var p = obj(d && d[PK]); return p && p.deleted ? p.deleted.length : 0; }
+  async function sync() {
+    if (!sb || !user || !allowed || syncing) return;
+    syncing = true;
+    try {
+      var changed = await pull(), k = "medijsync-reload";
+      if (changed && !sessionStorage.getItem(k)) { sessionStorage.setItem(k, "1"); location.reload(); return; }
+      sessionStorage.removeItem(k);
+      readyOk();
+    } catch (e) { lastErr = (e && e.message) || ""; setState("error"); }
+    finally { syncing = false; }
+  }
   var pushing = false, again = false;
   async function push() {
     if (!sb || !user || !allowed) return;
+    if (!synced) return sync();
     if (pushing) { again = true; return; }
     pushing = true;
     try { await pushOnce(); } finally { pushing = false; if (again) { again = false; push(); } }
@@ -75,11 +93,13 @@
     var m = meta();
     try {
       setState("saving");
-      if (m.remoteAt) {
+      {
         var h = await sb.from("medij_state").select("updated_at").eq("user_id", user.id).maybeSingle();
-        if (!h.error && h.data && new Date(h.data.updated_at).getTime() !== new Date(m.remoteAt).getTime()) {
+        if (h.error) throw h.error;
+        if (h.data && (!m.remoteAt || new Date(h.data.updated_at).getTime() !== new Date(m.remoteAt).getTime())) {
           var full = await sb.from("medij_state").select("data").eq("user_id", user.id).maybeSingle();
-          if (!full.error && full.data && mergeRemote(full.data.data)) { try { window.dispatchEvent(new Event("medij-remote-merge")); } catch (e) {} }
+          if (full.error) throw full.error;
+          if (full.data && mergeRemote(full.data.data)) { try { window.dispatchEvent(new Event("medij-remote-merge")); } catch (e) {} }
         }
       }
       var now = new Date().toISOString();
@@ -95,19 +115,28 @@
     var r = await sb.from("medij_state").select("data,updated_at").eq("user_id", user.id).maybeSingle();
     if (r.error) throw r.error;
     var row = r.data;
+    synced = true;
     if (m.uid && m.uid !== user.id) {
       /* l'appareil contenait les données d'une autre personne */
       if (row) { applyRemote(row.data); setMeta({ uid: user.id, remoteAt: row.updated_at, dirty: false }); return true; }
       clearLocal(); setMeta({ uid: user.id, dirty: false }); return true;
     }
     if (!row) { setMeta(Object.assign(m, { uid: user.id })); if (hasLocal()) await push(); else setState("ok"); return false; }
+    var local = snapshot();
+    /* le compte a été vidé par erreur alors que cet appareil a encore les cours : on garde l'appareil et on répare le compte */
+    if (nDecks(local) && !nDecks(row.data) && !nDeleted(row.data)) {
+      setMeta(Object.assign(m, { uid: user.id })); await push(); return false;
+    }
+    /* appareil jamais relié à ce compte (nouveau téléphone, déconnexion puis reconnexion) : le compte fait foi */
+    var firstLink = !m.uid;
     /* « a changé » plutôt que « plus récent » : les horloges des téléphones ne sont pas toujours à l'heure */
     var remoteNewer = !m.remoteAt || new Date(row.updated_at).getTime() !== new Date(m.remoteAt).getTime();
-    if (remoteNewer && (!m.dirty || new Date(row.updated_at).getTime() > (m.localAt || 0))) {
-      var keep = m.dirty ? { "medij-progress-v1": ls.getItem(PK) } : null;
+    if (firstLink || (remoteNewer && (!m.dirty || new Date(row.updated_at).getTime() > (m.localAt || 0)))) {
+      var keep = {}; keep[PK] = local[PK];
       applyRemote(row.data);
-      /* modifications locales pas encore envoyées : on garde les nouveaux chapitres et les suppressions */
-      var merged = keep && mergeRemote(keep);
+      /* les chapitres présents seulement sur cet appareil sont gardés, sauf s'ils ont été supprimés */
+      var merged = mergeRemote(keep);
+      ["medij-prenom", "medij-filiere", "medij-per"].forEach(function (k) { if (!ls.getItem(k) && local[k]) { rawSet.call(ls, k, local[k]); merged = true; } });
       setMeta({ uid: user.id, remoteAt: row.updated_at, dirty: !!merged, localAt: Date.now() });
       return true;
     }
@@ -366,11 +395,7 @@
     if (statut === "erreur") { setState("error"); close(); return; } /* hors ligne : on laisse utiliser ce qui est sur l'appareil */
     if (statut !== "accepte") { allowed = false; setState("off"); gateBox(statut); return; }
     allowed = true; close(); setTimeout(rappelExpiration, 2500); if (isAdmin()) { adminBadge(); setInterval(adminBadge, 60000); if (/gestion/i.test(location.hash)) setTimeout(adminBox, 600); window.addEventListener("hashchange", function () { if (/gestion/i.test(location.hash)) adminBox(); }); }
-    try {
-      var changed = await pull();
-      if (changed) { var k = "medijsync-reload"; if (!sessionStorage.getItem(k)) { sessionStorage.setItem(k, "1"); location.reload(); return; } }
-      sessionStorage.removeItem("medijsync-reload");
-    } catch (e) { lastErr = (e && e.message) || ""; setState("error"); }
+    await sync();
   }
   sb.auth.onAuthStateChange(function (ev, session) {
     if (ev === "PASSWORD_RECOVERY") setTimeout(passwordBox, 500);
