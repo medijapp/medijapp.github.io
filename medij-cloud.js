@@ -136,7 +136,7 @@
       applyRemote(row.data);
       /* les chapitres présents seulement sur cet appareil sont gardés, sauf s'ils ont été supprimés */
       var merged = mergeRemote(keep);
-      ["medij-prenom", "medij-filiere", "medij-per"].forEach(function (k) { if (!ls.getItem(k) && local[k]) { rawSet.call(ls, k, local[k]); merged = true; } });
+      ["medij-prenom", "medij-filiere", "medij-per", "medij-univ"].forEach(function (k) { if (!ls.getItem(k) && local[k]) { rawSet.call(ls, k, local[k]); merged = true; } });
       setMeta({ uid: user.id, remoteAt: row.updated_at, dirty: !!merged, localAt: Date.now() });
       return true;
     }

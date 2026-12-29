@@ -2,6 +2,8 @@
 (function(){
   const KEY="medij-progress-v1";
   const base=window.__DATA||{decks:{},sources:{}};
+  /* fiches de la classe de L3 (UIDT) : ajoutées seulement si le script a été chargé pour ce profil */
+  if(window.__CLASSE&&window.__CLASSE.decks){base.decks=Object.assign({},base.decks||{},window.__CLASSE.decks)}
   let ov;try{ov=JSON.parse(localStorage.getItem(KEY)||"null")}catch(e){}
   ov=ov||{decks:{},deleted:[],sources:{},meta:{}};
   const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(ov))}catch(e){}};
